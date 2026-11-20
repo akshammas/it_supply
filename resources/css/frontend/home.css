@@ -509,6 +509,104 @@
     }
 }
 
+/* ---- Latest products slider: 8 cards per slide, same cards as Featured ---- */
+.lp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.lp-tools {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.lp-arrows {
+    display: flex;
+    gap: .5rem;
+}
+
+.lp-btn {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid #e2e6ea;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--ink, #0b1017);
+    transition: background-color .25s, border-color .25s, color .25s, opacity .25s;
+}
+
+.lp-btn:hover:not(:disabled) {
+    border-color: var(--brand-red, #e4002b);
+    background: var(--brand-red, #e4002b);
+    color: #fff;
+}
+
+.lp-btn:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+/* Side padding lives on each slide, so card shadows and hover lift are not clipped
+   and the next slide never peeks in */
+.lp-track {
+    display: flex;
+    margin-inline: -.75rem;
+    padding-top: .5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.lp-track::-webkit-scrollbar {
+    display: none;
+}
+
+.lp-slide {
+    flex: 0 0 100%;
+    min-width: 0;
+    padding-inline: .75rem;
+    scroll-snap-align: start;
+}
+
+.lp-dots {
+    display: flex;
+    justify-content: center;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.lp-dot {
+    width: .6rem;
+    height: .6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #cfd5db;
+    transition: background-color .25s, width .25s;
+}
+
+.lp-dot.active {
+    width: 1.6rem;
+    border-radius: 999px;
+    background: var(--brand-red, #e4002b);
+}
+
+@media (max-width: 575.98px) {
+    .lp-tools .hm-link {
+        display: none;
+    }
+}
+
 /* ---- Interface illustrations ---- */
 .hm-mock {
     margin: 0;

@@ -113,12 +113,16 @@ Blog::create(['blog_category_id' => $bc->id, 'author_id' => 1, 'title' => 'First
     'content' => '<p>Normal paragraph</p><script>alert("XSS_BLOG")</script><img src=x onerror=alert("XSS_IMG")>',
     'status' => true, 'published_at' => now()->subDay()]);
 Page::create(['title' => 'Privacy Policy', 'slug' => 'privacy-policy', 'content' => '<p>Policy</p>', 'status' => true]);
+Page::create(['title' => 'Terms', 'slug' => 'terms', 'status' => true,
+    'content' => '<h2>One</h2><p>Fine text</p><h2>Two</h2><h3>Sub</h3><script>alert("XSS_PAGE")</script><img src=x onerror=alert("XSS_PGIMG")><a href="javascript:alert(1)" onclick="alert(2)">bad link</a>']);
 Faq::create(['question' => 'Q?', 'answer' => 'A.', 'sort_order' => 1, 'status' => true]);
 $popup = Popup::create(['name' => 'Test popup', 'layout' => 'standard', 'title' => 'Hello', 'body' => 'Body', 'trigger' => 'delay',
     'trigger_delay' => 1, 'frequency' => 'every_visit', 'show_on' => 'all', 'device' => 'all', 'status' => true,
     'show_form' => true, 'form_button_text' => 'Call me', 'sort_order' => 0]);
 Setting::set('company_name', 'Test Co');
 Setting::set('whatsapp_number', '+971 50 655 7172');
+Setting::set('facebook_url', 'https://facebook.com/testco');
+Setting::set('instagram_url', 'https://instagram.com/testco');
 
 // Hostile text an admin (or an attacker with an admin login) could save
 $sub->seo_content = '<h2>About</h2><p>ok</p><script>alert("XSS_CAT")</script><a href="javascript:alert(1)">x</a>';
@@ -209,6 +213,28 @@ $bp = $v->get('/blog/first-post')['body'];
 check('blog text: <script> removed', ! str_contains($bp, 'XSS_BLOG'));
 check('blog text: onerror= removed', ! str_contains($bp, 'onerror=alert'));
 check('blog text: normal paragraph kept', str_contains($bp, '<p>Normal paragraph</p>'));
+
+$tp = $v->get('/terms');
+check('custom page: loads', $tp['status'] === 200, 'status '.$tp['status']);
+check('custom page: <script> removed', ! str_contains($tp['body'], 'XSS_PAGE'));
+check('custom page: onerror/onclick removed', ! str_contains($tp['body'], 'onerror=alert') && ! str_contains($tp['body'], 'onclick='));
+check('custom page: javascript: link removed', ! str_contains($tp['body'], 'href="javascript:'));
+check('custom page: normal text and heading kept', str_contains($tp['body'], '<p>Fine text</p>') && str_contains($tp['body'], 'id="one"'));
+check('custom page: WhatsApp button uses the Settings number', str_contains($tp['body'], 'https://wa.me/971506557172?text='));
+
+section('Footer');
+$home = $v->get('/')['body'];
+check('footer: shows on the page', str_contains($home, 'class="site-footer'));
+check('footer: Facebook and Instagram links come from Settings', str_contains($home, 'https://facebook.com/testco') && str_contains($home, 'https://instagram.com/testco'));
+check('footer: LinkedIn hidden when not set in Settings', ! str_contains($home, 'aria-label="LinkedIn"'));
+check('footer: WhatsApp link uses the Settings number', str_contains($home, 'https://wa.me/971506557172'));
+check('footer: product category and brand links appear', str_contains($home, '/categories/laptops') && str_contains($home, '/brands/hp'));
+check('footer: "Useful links" heading, no more than 6 links in it', str_contains($home, 'Useful links') && preg_match('~Useful links</h6>\s*<ul class="sf-links">(.*?)</ul>~s', $home, $ul) && substr_count($ul[1], '<li>') <= 6);
+check('home: Latest Products section appears after the numbers section',
+    str_contains($home, 'id="latestProducts"') && strpos($home, 'hm-stats') < strpos($home, 'id="latestProducts"'));
+check('home: Featured Products uses the same slider', str_contains($home, 'id="featuredProducts"') && str_contains($home, 'class="container py-5 lp"'));
+check('footer: custom page links appear', str_contains($home, '/privacy-policy'));
+check('footer: Request a quote goes to the contact page', str_contains($home, 'contact?type=quote#contact-form'));
 
 section('Enquiry list and Request a Quote');
 $b = new Browser('10.0.0.2');

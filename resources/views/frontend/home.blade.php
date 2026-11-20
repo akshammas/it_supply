@@ -236,6 +236,28 @@
         </script>
     @endif
 
+
+
+    {{-- BROWSE CATEGORIES: grid, max 5 per row --}}
+    @if($featuredCategories->isNotEmpty())
+    <section class="container py-5">
+        <div class="section-eyebrow">Browse</div>
+        <h2 class="section-title mb-4">Shop by Category</h2>
+        <div class="row row-cols-3 row-cols-sm-4 row-cols-md-5 g-3">
+            @foreach($featuredCategories as $category)
+                <div class="col">
+                    <a href="{{ route('categories.show', $category) }}" class="category-chip">
+                        <div class="chip-icon">
+                            @include('frontend.partials.category-icon', ['category' => $category, 'size' => 32, 'iconClass' => 'fs-5 text-danger'])
+                        </div>
+                        <div class="chip-label">{{ $category->name }}</div>
+                    </a>
+                </div>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
     {{-- TOP BRANDS: grid, max 5 per row --}}
     @if($featuredBrands->isNotEmpty())
     <section class="py-5" style="background:var(--brand-red-light);">
@@ -259,38 +281,10 @@
     </section>
     @endif
 
-    {{-- BROWSE CATEGORIES: grid, max 5 per row --}}
-    @if($featuredCategories->isNotEmpty())
-    <section class="container py-5">
-        <div class="section-eyebrow">Browse</div>
-        <h2 class="section-title mb-4">Shop by Category</h2>
-        <div class="row row-cols-3 row-cols-sm-4 row-cols-md-5 g-3">
-            @foreach($featuredCategories as $category)
-                <div class="col">
-                    <a href="{{ route('categories.show', $category) }}" class="category-chip">
-                        <div class="chip-icon">
-                            @include('frontend.partials.category-icon', ['category' => $category, 'size' => 32, 'iconClass' => 'fs-5 text-danger'])
-                        </div>
-                        <div class="chip-label">{{ $category->name }}</div>
-                    </a>
-                </div>
-            @endforeach
-        </div>
-    </section>
-    @endif
 
-    {{-- FEATURED PRODUCTS --}}
-    @if($featuredProducts->isNotEmpty())
-    <section class="container py-5">
-        <div class="section-eyebrow">Top Picks</div>
-        <h2 class="section-title mb-4">Featured Products</h2>
-        <div class="row">
-            @foreach($featuredProducts as $product)
-                @include('frontend.partials.product-card', ['product' => $product])
-            @endforeach
-        </div>
-    </section>
-    @endif
+
+    {{-- FEATURED PRODUCTS: up to 24, 8 per slide --}}
+    @include('frontend.partials.product-slider', ['id' => 'featuredProducts', 'eyebrow' => 'Top Picks', 'title' => 'Featured Products', 'products' => $featuredProducts, 'interval' => 6500])
 
     {{-- ============ NEW: everything below is added after the product listing ============ --}}
 
@@ -313,6 +307,10 @@
             </dl>
         </div>
     </section>
+
+
+    {{-- LATEST PRODUCTS: newest 20, 8 per slide --}}
+    @include('frontend.partials.product-slider', ['id' => 'latestProducts', 'eyebrow' => 'New Arrivals', 'title' => 'Latest Products', 'products' => $latestProducts, 'interval' => 6500])
 
     {{-- FEATURE ROW 1: quote list --}}
     <section class="hm-sec">

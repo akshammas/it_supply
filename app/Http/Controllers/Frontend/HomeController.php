@@ -25,7 +25,6 @@ class HomeController extends Controller
                 'featuredCategories' => Category::whereNull('parent_id')
                     ->where('status', true)
                     ->orderBy('sort_order')
-                    ->take(8)
                     ->get(),
                 'featuredBrands' => Brand::where('status', true)
                     ->orderBy('sort_order')
@@ -35,7 +34,7 @@ class HomeController extends Controller
                     ->where('status', true)
                     ->where('featured', true)
                     ->latest()
-                    ->take(8)
+                    ->take(24)
                     ->get(),
                 'heroBanners' => Banner::where('position', 'home_hero')
                     ->where('status', true)
@@ -44,7 +43,11 @@ class HomeController extends Controller
                 'promoBanners' => Banner::where('position', 'home_promo')
                     ->where('status', true)
                     ->orderBy('sort_order')
-                    ->take(3)
+                    ->get(),
+                'latestProducts' => Product::with(['brand', 'primaryImage'])
+                    ->where('status', true)
+                    ->latest()
+                    ->take(24)
                     ->get(),
             ];
         });
