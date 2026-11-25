@@ -3,18 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', \App\Models\Setting::get('seo_title', config('app.name')))</title>
-    <meta name="description" content="@yield('meta_description', \App\Models\Setting::get('seo_description', 'Enterprise IT products and solutions for businesses across the UAE.'))">
+    @php
+        $seoLogo  = \App\Models\Setting::get('logo');
+        // Share image: upload public_html/images/og-default.jpg (1200x630) or the logo is used
+        $seoImage = file_exists(public_path('images/og-default.jpg'))
+            ? asset('images/og-default.jpg')
+            : ($seoLogo ? url(Storage::url($seoLogo)) : '');
+    @endphp
+    <title>@yield('title', \App\Models\Setting::get('seo_title') ?: config('app.name'))</title>
+    <meta name="description" content="@yield('meta_description', \App\Models\Setting::get('seo_description') ?: 'Enterprise IT products and solutions for businesses across the UAE.')">
     <meta name="robots" content="@yield('robots', 'index, follow')">
     <link rel="canonical" href="{{ url()->current() }}">
     @include('frontend.partials.favicon')
 
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="@yield('title', \App\Models\Setting::get('seo_title', config('app.name')))">
-    <meta property="og:description" content="@yield('meta_description', \App\Models\Setting::get('seo_description', ''))">
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:site_name" content="{{ \App\Models\Setting::get('company_name') ?: config('app.name') }}">
+    <meta property="og:locale" content="en_AE">
+    <meta property="og:title" content="@yield('title', \App\Models\Setting::get('seo_title') ?: config('app.name'))">
+    <meta property="og:description" content="@yield('meta_description', \App\Models\Setting::get('seo_description') ?: '')">
     <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:image" content="@yield('og_image', \App\Models\Setting::get('logo') ? Storage::url(\App\Models\Setting::get('logo')) : '')">
-    <meta name="twitter:card" content="summary_large_image">
+    @if($seoImage || $__env->hasSection('og_image'))
+    <meta property="og:image" content="@yield('og_image', $seoImage)">
+    @endif
+    <meta name="twitter:card" content="{{ ($seoImage || $__env->hasSection('og_image')) ? 'summary_large_image' : 'summary' }}">
 
    
     @vite(['resources/css/app.css', 'resources/css/frontend.css', 'resources/js/app.js'])

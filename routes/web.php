@@ -64,6 +64,8 @@ Route::get('/robots.txt', function () {
         'Disallow: /admin',
         'Disallow: /enquiry',
         'Disallow: /request-quote',
+        'Disallow: /search',
+        'Disallow: /thank-you',
         'Sitemap: '.route('sitemap'),
     ];
 

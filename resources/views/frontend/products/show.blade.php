@@ -1,6 +1,24 @@
+@php
+    // Title and description: the product's own SEO fields if filled, otherwise built from the product data
+    $seoCompany = \App\Models\Setting::get('company_name') ?: config('app.name');
+    $seoShort   = trim(preg_replace('/\s+/', ' ', strip_tags((string) $product->short_description)));
+    $seoTitle   = $product->meta_title ?: \Illuminate\Support\Str::limit($product->name, 48) . ' | Buy in Dubai, UAE | ' . $seoCompany;
+    $seoBy      = ($product->brand && ! str_contains(strtolower($product->name), strtolower($product->brand->name))) ? ' by ' . $product->brand->name : '';
+    $seoDesc    = $product->meta_description ?: \Illuminate\Support\Str::limit(
+        $product->name . $seoBy . ' available in Dubai, UAE. '
+        . ($seoShort !== '' ? rtrim($seoShort, '. ') . '. ' : '') . 'Request a quote from ' . $seoCompany . '.',
+        158
+    );
+    $seoPrimary = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
+@endphp
 @extends('frontend.layouts.app')
-@section('title', $product->meta_title ?? $product->name.' | '.config('app.name'))
-@section('meta_description', $product->meta_description ?? Str::limit(strip_tags($product->short_description), 150))
+@section('title', $seoTitle)
+@section('meta_description', $seoDesc)
+@section('og_type', 'product')
+@if($seoPrimary)
+    @section('og_image', url(Storage::url($seoPrimary->image)))
+@endif
+
 
 @section('content')
 @php
@@ -269,7 +287,7 @@
 
             <script type="application/ld+json">
                 {!! json_encode([
-                    '@context' => 'https://schema.org',
+                    '@@context' => 'https://schema.org',
                     '@type' => 'FAQPage',
                     'mainEntity' => $faqs->map(fn ($f) => [
                         '@type' => 'Question',
@@ -282,6 +300,7 @@
     @endif
 </div>
 
+@include('frontend.partials.product-schema', ['product' => $product, 'seoDesc' => $seoDesc])
 {{-- Mobile sticky action bar --}}
 <div class="pd-mobile-bar d-md-none">
     <a href="{{ $waLink }}" target="_blank" rel="noopener" class="btn btn-success flex-fill">WhatsApp</a>

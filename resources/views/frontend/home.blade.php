@@ -4,10 +4,12 @@
     $phone   = \App\Models\Setting::get('phone', '+971 00 000 0000');
     $tel     = preg_replace('/[^\d+]/', '', $phone);
 
-    $pageTitle = config('app.name') . ' | Enterprise IT Products & Solutions in UAE';
+    // Title and description come from Admin > Settings > SEO Defaults (the text after ?: is the fallback)
+    $pageTitle = \App\Models\Setting::get('seo_title') ?: 'IT Supplier in Dubai | Enterprise IT Products & Solutions UAE';
     $pageDesc  = \Illuminate\Support\Str::limit(
-        'Buy genuine enterprise IT products in the UAE: servers, storage, networking, laptops and peripherals. Request a quote from ' . $company . ' in Dubai.',
-        158
+        \App\Models\Setting::get('seo_description')
+            ?: 'Dubai IT supplier of servers, laptops, networking and storage from trusted brands. Genuine products, delivery across the UAE. Request a quote today.',
+        160
     );
     $pageUrl = url('/');
     $aboutUrl = \Illuminate\Support\Facades\Route::has('about') ? route('about') : url('/about');
@@ -57,18 +59,38 @@
         ['What if I cannot find a product in the catalogue?', 'Send us the model or part number and we will check whether we can supply it.'],
     ];
 
+    $orgLogoFile = \App\Models\Setting::get('logo');
+    $orgLogo     = $orgLogoFile ? url(Storage::url($orgLogoFile)) : null;
+    $sameAs      = array_values(array_filter([
+        \App\Models\Setting::get('facebook_url'),
+        \App\Models\Setting::get('instagram_url'),
+        \App\Models\Setting::get('linkedin_url'),
+    ]));
+
     $graph = [
         '@context' => 'https://schema.org',
-        '@graph' => [
-            [
-                '@type' => 'Organization',
+        '@graph' => [array_filter([
+                '@type' => 'LocalBusiness',
                 '@id'   => $pageUrl . '#organization',
                 'name'  => $company,
                 'url'   => $pageUrl,
-                'email' => $email,
-                'telephone' => $phone,
-                'areaServed' => ['@type' => 'Country', 'name' => 'United Arab Emirates'],
-            ],
+                'description' => $pageDesc,
+                'image' => $orgLogo,
+                'logo'  => $orgLogo,
+                'email' => \App\Models\Setting::get('email') ?: null,
+                'telephone' => \App\Models\Setting::get('phone') ?: null,
+                'address' => \App\Models\Setting::get('address') ? [
+                    '@type' => 'PostalAddress',
+                    'streetAddress' => \App\Models\Setting::get('address'),
+                    'addressLocality' => 'Dubai',
+                    'addressCountry' => 'AE',
+                ] : null,
+                'areaServed' => [
+                    ['@type' => 'City', 'name' => 'Dubai'],
+                    ['@type' => 'Country', 'name' => 'United Arab Emirates'],
+                ],
+                'sameAs' => $sameAs ?: null,
+            ]),
             [
                 '@type' => 'WebSite',
                 '@id'   => $pageUrl . '#website',
@@ -93,16 +115,6 @@
 @section('title', $pageTitle)
 @section('meta_description', $pageDesc)
 
-{{-- Needs @stack('head') before </head> in the layout. --}}
-@push('head')
-<link rel="canonical" href="{{ $pageUrl }}">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="{{ $company }}">
-<meta property="og:title" content="{{ $pageTitle }}">
-<meta property="og:description" content="{{ $pageDesc }}">
-<meta property="og:url" content="{{ $pageUrl }}">
-<meta name="twitter:card" content="summary">
-@endpush
 
 @section('content')
 

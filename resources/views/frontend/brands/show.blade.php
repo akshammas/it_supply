@@ -1,6 +1,11 @@
 @extends('frontend.layouts.app')
-@section('title', $brand->meta_title ?? $brand->name.' | '.config('app.name'))
-@section('meta_description', $brand->meta_description ?? Str::limit(strip_tags($brand->description), 150))
+@php
+    $seoCompany = \App\Models\Setting::get('company_name') ?: config('app.name');
+    $seoText    = trim(preg_replace('/\s+/', ' ', strip_tags((string) $brand->description)));
+@endphp
+@section('title', $brand->meta_title ?: $brand->name . ' Products in Dubai, UAE | ' . $seoCompany)
+@section('meta_description', $brand->meta_description ?: \Illuminate\Support\Str::limit(
+    'Buy ' . $brand->name . ' products in Dubai, UAE. ' . ($seoText !== '' ? $seoText . ' ' : '') . 'Genuine products, UAE delivery. Request a quote from ' . $seoCompany . '.', 158))
 
 @section('content')
 <div class="container py-4">

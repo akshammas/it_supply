@@ -1,5 +1,11 @@
 @extends('frontend.layouts.app')
-@section('title', ($heading ?? 'Products').' | '.config('app.name'))
+@php $seoCompany = \App\Models\Setting::get('company_name') ?: config('app.name'); @endphp
+@if(request()->filled('q') || request()->routeIs('search'))
+    {{-- search result pages should not be indexed --}}
+    @section('robots', 'noindex, follow')
+@endif
+@section('title', (($heading ?? 'All Products') === 'All Products' ? 'IT Products in Dubai, UAE' : $heading . ' in Dubai, UAE').' | '.$seoCompany)
+@section('meta_description', 'Servers, laptops, networking and storage from trusted brands. Genuine IT products in Dubai with UAE delivery. Request a quote from '.$seoCompany.'.')
 
 @section('content')
 <div class="container py-4">

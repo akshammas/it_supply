@@ -29,6 +29,8 @@ class SitemapController extends Controller
             $urls->push(['loc' => route('home'), 'lastmod' => now(), 'priority' => '1.0']);
             $urls->push(['loc' => route('products.index'), 'lastmod' => now(), 'priority' => '0.9']);
             $urls->push(['loc' => route('blog.index'), 'lastmod' => now(), 'priority' => '0.6']);
+            $urls->push(['loc' => route('about'), 'lastmod' => now(), 'priority' => '0.7']);
+            $urls->push(['loc' => route('contact.create'), 'lastmod' => now(), 'priority' => '0.7']);
 
             Product::where('status', true)->select('slug', 'updated_at')->cursor()->each(function ($product) use ($urls) {
                 $urls->push(['loc' => route('products.show', $product), 'lastmod' => $product->updated_at, 'priority' => '0.8']);
