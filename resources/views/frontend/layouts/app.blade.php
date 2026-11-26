@@ -65,11 +65,11 @@
                             Products <i class="bi bi-caret-down-fill small"></i>
                     </a>
                     <div class="mega-menu" id="productsMega">
-                        <div class="container">
+                        <div class="container" style="max-height:calc(100vh - 130px);overflow-y:auto;overflow-x:hidden;">
                             <div class="row g-4">
                                 @php
                                     $megaCategories = \Illuminate\Support\Facades\Cache::remember('nav.mega', now()->addHour(), function () {
-                                        $cats = \App\Models\Category::whereNull('parent_id')->where('status', true)->orderBy('sort_order')->take(8)->get();
+                                        $cats = \App\Models\Category::whereNull('parent_id')->where('status', true)->orderBy('sort_order')->get();
                                         foreach ($cats as $cat) {
                                             $cat->menuBrands = \App\Models\Brand::whereHas('products', fn($q) => $q->where('category_id', $cat->id)->where('status', true))
                                                 ->where('status', true)->orderBy('name')->take(6)->get();

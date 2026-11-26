@@ -63,7 +63,7 @@
     <a href="{{ route('admin.products.index') }}" class="btn btn-primary">View Products</a>
     <a href="{{ route('admin.imports.create') }}" class="btn btn-outline-secondary">New Import</a>
 
-    @if($import->status !== 'completed')
+    @if(! in_array($import->status, ['completed', 'failed'], true))
         <script>
             // Import processes asynchronously via the queue — poll every
             // 3s until it's done, since there's nothing to show live

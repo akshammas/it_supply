@@ -39,8 +39,17 @@ class ImageService
      */
     public function downloadFromUrl(string $url, string $directory = 'products'): array
     {
-        $response = Http::timeout(15)
+        $this->assertPublicUrl($url);
+
+        $response = Http::connectTimeout(5)->timeout(12)
             ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; ProductImporter/1.0)'])
+            ->withOptions([
+                'allow_redirects' => [
+                    'max' => 3,
+                    'protocols' => ['http', 'https'],
+                    'on_redirect' => fn ($request, $response, $uri) => $this->assertPublicUrl((string) $uri),
+                ],
+            ])
             ->get($url);
 
         if (! $response->successful()) {
@@ -58,9 +67,58 @@ class ImageService
             throw new \RuntimeException("Downloaded file was empty: {$url}");
         }
 
+        $this->assertSafeImageSize($body, $url);
+
         $image = Image::read($body);
+        unset($body);
 
         return $this->processAndStore($image, $directory);
+    }
+
+    /**
+     * Resizing a huge photo can use hundreds of MB and kill the PHP process on
+     * shared hosting, so images above 16 megapixels are skipped with a warning.
+     */
+    protected function assertSafeImageSize(string $body, string $url): void
+    {
+        $info = @getimagesizefromstring($body);
+
+        if ($info === false) {
+            throw new \RuntimeException("File is not a readable image: {$url}");
+        }
+
+        $megapixels = ($info[0] * $info[1]) / 1000000;
+
+        if ($megapixels > 16) {
+            throw new \RuntimeException(sprintf('Image too large (%dx%d, %.0f megapixels), skipped: %s', $info[0], $info[1], $megapixels, $url));
+        }
+    }
+
+    /**
+     * Refuse URLs that point at this server or a private network
+     * (localhost, 10.x, 192.168.x, 169.254.x cloud metadata, ...).
+     */
+    protected function assertPublicUrl(string $url): void
+    {
+        $parts = parse_url($url);
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = trim($parts['host'] ?? '', '[]');
+
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+            throw new \RuntimeException("Only http/https image URLs are allowed: {$url}");
+        }
+
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+
+        if (! $ips) {
+            throw new \RuntimeException("Could not resolve image host: {$host}");
+        }
+
+        foreach ($ips as $ip) {
+            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new \RuntimeException("Image URL points to a private address and was blocked: {$url}");
+            }
+        }
     }
 
     protected function processAndStore($image, string $directory): array

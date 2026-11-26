@@ -9,34 +9,35 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * Section 29: "Don't process 5,000 images in one request." Each job
- * instance handles one chunk (100 rows), then dispatches the next chunk
- * — never the whole file in one PHP process. On Hostinger, this relies
- * on the database queue being drained by cron (see PHASE8_NOTES.md).
+ * Processes a product CSV in small, time-limited steps so it works on shared
+ * hosting (no always-running worker, killed long processes, small time limits):
  *
- * NOTE ON QUEUE_CONNECTION=sync (local dev default): with sync, jobs
- * execute immediately and inline, including the self-dispatch of the
- * NEXT chunk — meaning a large import with many image downloads can
- * still run past PHP's max_execution_time, because the whole chain
- * happens inside one HTTP request no matter how it's chunked. The
- * set_time_limit(0) below removes that cap for this job specifically.
- * For imports of any real size, switch QUEUE_CONNECTION=database and
- * run `php artisan queue:work` in a second terminal instead — each
- * chunk then runs as its own process with its own time budget, which is
- * both faster to see progress on and how production actually works.
+ *  - A job works for about $timeBudget seconds, saves its progress after EVERY
+ *    row, then queues the next job from the exact next row.
+ *  - If a job's process is killed (timeout, out of memory), the queue notices
+ *    after retry_after seconds and calls failed(). failed() skips the row that
+ *    was being processed, records it in the error list and carries on, instead
+ *    of leaving the import stuck on "processing" forever.
+ *
+ * On Hostinger the queue is drained by the cron job (see routes/console.php).
+ * Set DB_QUEUE_RETRY_AFTER=300 in .env so a slow but alive job is never taken
+ * over by a second worker.
  */
 class ProcessProductImportChunk implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    protected int $chunkSize = 100;
+    protected int $chunkSize = 100;   // most rows read per job
+    protected int $timeBudget = 40;   // seconds of row work per job, then the next job continues
+    protected int $maxCrashes = 5;    // crashed jobs tolerated per import before it is marked failed
 
     public int $tries = 1;
-    public int $timeout = 300;
+    public int $timeout = 120;        // must stay below DB_QUEUE_RETRY_AFTER
 
     public function __construct(protected int $importId, protected int $offset)
     {
@@ -44,16 +45,13 @@ class ProcessProductImportChunk implements ShouldQueue
 
     public function handle(ProductImportService $service): void
     {
-        // Only relevant under QUEUE_CONNECTION=sync — a real queue worker
-        // already runs each job as its own process, so this is a no-op
-        // there. Harmless either way.
-        if (function_exists('set_time_limit')) {
-            @set_time_limit(0);
-        }
+        @set_time_limit(0);
+        @ini_set('memory_limit', '512M');   // resizing big product photos needs headroom
 
+        $started = microtime(true);
         $import = ProductImport::find($this->importId);
 
-        if (! $import) {
+        if (! $import || in_array($import->status, ['completed', 'failed'], true)) {
             return;
         }
 
@@ -69,9 +67,10 @@ class ProcessProductImportChunk implements ShouldQueue
         $imported = $import->imported_count;
         $updated = $import->updated_count;
         $failed = $import->failed_count;
+        $done = 0;
 
         foreach ($rows as $i => $row) {
-            $rowNumber = $this->offset + $i + 2;
+            $rowNumber = $this->offset + $i + 2;   // spreadsheet row number (row 1 = headers)
 
             try {
                 $outcome = $service->processRow($row);
@@ -89,26 +88,80 @@ class ProcessProductImportChunk implements ShouldQueue
                 $failed++;
                 $errors[] = ['row' => $rowNumber, 'message' => $this->sanitizeMessage($e->getMessage())];
             }
+
+            $done++;
+
+            // Saved after every row: a crash can lose at most the row in progress.
+            $import->update([
+                'processed_rows' => $this->offset + $done,
+                'imported_count' => $imported,
+                'updated_count' => $updated,
+                'failed_count' => $failed,
+                'errors' => $errors,
+            ]);
+
+            if (microtime(true) - $started > $this->timeBudget) {
+                break;
+            }
         }
 
-        $processed = $import->processed_rows + count($rows);
+        $next = $this->offset + $done;
+
+        if ($done === 0 || $next >= $import->total_rows) {
+            $this->finish($import->fresh(), $service);
+        } else {
+            self::dispatch($this->importId, $next);
+        }
+    }
+
+    /**
+     * Called by the queue when this job fails or its process was killed.
+     * The row that was in progress is skipped and the import continues.
+     */
+    public function failed(Throwable $e): void
+    {
+        $import = ProductImport::find($this->importId);
+
+        if (! $import || in_array($import->status, ['completed', 'failed'], true)) {
+            return;
+        }
+
+        $errors = $import->errors ?? [];
+        $row = $import->processed_rows;   // 0-based index of the row that was being processed
+
+        $key = "product-import-{$this->importId}-crashes";
+        Cache::add($key, 0, now()->addDay());
+        $crashes = (int) Cache::increment($key);
+
+        if ($crashes > $this->maxCrashes) {
+            $errors[] = ['row' => $row + 2, 'message' => 'Import stopped: the process kept crashing here. Check for very large images or slow image links in the CSV.'];
+            $import->update(['status' => 'failed', 'errors' => $errors]);
+
+            return;
+        }
+
+        $errors[] = ['row' => $row + 2, 'message' => 'Skipped: the import process stopped while handling this row (usually a very large image or a timeout).'];
 
         $import->update([
-            'processed_rows' => $processed,
-            'imported_count' => $imported,
-            'updated_count' => $updated,
-            'failed_count' => $failed,
+            'processed_rows' => $row + 1,
+            'failed_count' => $import->failed_count + 1,
             'errors' => $errors,
+            'status' => 'processing',
         ]);
 
-        if (count($rows) < $this->chunkSize || $processed >= $import->total_rows) {
-            $import->update(['status' => 'completed']);
-
-            if (! empty($errors)) {
-                $service->writeErrorCsv($import->fresh());
-            }
+        if ($row + 1 >= $import->total_rows) {
+            $this->finish($import->fresh(), app(ProductImportService::class));
         } else {
-            self::dispatch($this->importId, $this->offset + $this->chunkSize);
+            self::dispatch($this->importId, $row + 1);
+        }
+    }
+
+    protected function finish(ProductImport $import, ProductImportService $service): void
+    {
+        $import->update(['status' => 'completed']);
+
+        if (! empty($import->errors)) {
+            $service->writeErrorCsv($import->fresh());
         }
     }
 

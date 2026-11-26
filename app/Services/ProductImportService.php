@@ -203,7 +203,14 @@ class ProductImportService
         $warnings = [];
 
         if (! empty($row['images'])) {
+            $imageDeadline = microtime(true) + 40;   // slow image links must not block one product forever
+
             foreach (array_filter(array_map('trim', explode(',', $row['images']))) as $url) {
+                if (microtime(true) > $imageDeadline) {
+                    $warnings[] = "Image skipped (time limit for this product reached): {$url}";
+                    continue;
+                }
+
                 try {
                     $downloadedImages[] = $this->images->downloadFromUrl($url, 'products/import');
                 } catch (Throwable $e) {
