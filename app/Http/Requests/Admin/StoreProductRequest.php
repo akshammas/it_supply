@@ -32,7 +32,7 @@ class StoreProductRequest extends FormRequest
             'featured' => ['boolean'],
             'status' => ['boolean'],
             'meta_title' => ['nullable', 'string', 'max:255'],
-            'meta_description' => ['nullable', 'string', 'max:500'],
+            'meta_description' => ['nullable', 'string', 'max:255'],
 
             // Dynamic specifications: specs[<specification_id>] = value
             'specs' => ['nullable', 'array'],

@@ -20,7 +20,6 @@
         <ul class="nav nav-tabs mb-3">
             <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-general">General</a></li>
             <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-specs">Specifications</a></li>
-            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-seo">SEO</a></li>
         </ul>
 
         <div class="tab-content">
@@ -62,6 +61,13 @@
                             <textarea name="short_description" rows="2" class="form-control">{{ old('short_description', $product->short_description) }}</textarea></div>
                         <div class="col-12"><label class="form-label">Full Description</label>
                             <textarea name="description" rows="6" class="form-control">{{ old('description', $product->description) }}</textarea></div>
+
+                        <div class="col-md-6"><label class="form-label">SEO Title</label>
+                            <input type="text" name="meta_title" maxlength="255" value="{{ old('meta_title', $product->meta_title) }}" class="form-control" placeholder="Shown in Google. About 50-60 characters">
+                            <div class="form-text">Leave blank to auto-generate from the product name.</div></div>
+                        <div class="col-md-6"><label class="form-label">SEO Description</label>
+                            <textarea name="meta_description" rows="2" maxlength="255" class="form-control" placeholder="Shown under the title in Google. About 150-160 characters">{{ old('meta_description', $product->meta_description) }}</textarea>
+                            <div class="form-text">Leave blank to auto-generate from the description.</div></div>
 
                         <div class="col-md-3"><label class="form-label">Price Type *</label>
                             <select name="price_type" class="form-select" id="price_type">
@@ -145,18 +151,6 @@
                         @empty
                             <p class="text-muted">No specification groups yet. Add some under <a href="{{ route('admin.specifications.index') }}">Specifications</a>.</p>
                         @endforelse
-                    </div>
-                </div>
-            </div>
-
-            {{-- SEO --}}
-            <div class="tab-pane fade" id="tab-seo">
-                <div class="card shadow-sm">
-                    <div class="card-body row g-3">
-                        <div class="col-md-6"><label class="form-label">Meta Title</label>
-                            <input type="text" name="meta_title" value="{{ old('meta_title', $product->meta_title) }}" class="form-control"></div>
-                        <div class="col-md-6"><label class="form-label">Meta Description</label>
-                            <input type="text" name="meta_description" value="{{ old('meta_description', $product->meta_description) }}" class="form-control"></div>
                     </div>
                 </div>
             </div>

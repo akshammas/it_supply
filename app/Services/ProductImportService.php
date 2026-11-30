@@ -26,6 +26,8 @@ class ProductImportService
         'model_number' => 'Model Number',
         'short_description' => 'Short Description',
         'description' => 'Description',
+        'seo_title' => 'SEO Title',
+        'seo_description' => 'SEO Description',
         'brand' => 'Brand (must already exist)',
         'category' => 'Category (must already exist)',
         'price' => 'Price',
@@ -229,6 +231,9 @@ class ProductImportService
             'model_number' => $row['model_number'] ?? null,
             'short_description' => $row['short_description'] ?? null,
             'description' => $row['description'] ?? null,
+            // DB columns are varchar(255); trim so one long cell can't fail the row.
+            'meta_title' => isset($row['seo_title']) ? mb_substr($row['seo_title'], 0, 255) : null,
+            'meta_description' => isset($row['seo_description']) ? mb_substr($row['seo_description'], 0, 255) : null,
             'brand_id' => $brandId,
             'category_id' => $categoryId,
             'price' => $row['price'] ?? null,

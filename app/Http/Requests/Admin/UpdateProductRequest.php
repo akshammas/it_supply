@@ -32,7 +32,7 @@ class UpdateProductRequest extends FormRequest
             'featured' => ['boolean'],
             'status' => ['boolean'],
             'meta_title' => ['nullable', 'string', 'max:255'],
-            'meta_description' => ['nullable', 'string', 'max:500'],
+            'meta_description' => ['nullable', 'string', 'max:255'],
 
             'specs' => ['nullable', 'array'],
             'specs.*' => ['nullable', 'string', 'max:255'],

@@ -166,7 +166,7 @@ class ProductController extends Controller
 
         $columns = [
             'id', 'name', 'sku', 'model_number', 'brand', 'category',
-            'short_description', 'description',
+            'short_description', 'description', 'seo_title', 'seo_description',
             'price', 'price_type', 'stock', 'status', 'image',
         ];
 
@@ -192,6 +192,8 @@ class ProductController extends Controller
                         $product->category?->name,
                         $product->short_description,
                         $product->description,
+                        $product->meta_title,
+                        $product->meta_description,
                         $product->price,
                         $product->price_type,
                         $product->stock,

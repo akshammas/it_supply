@@ -141,19 +141,33 @@
 
             <div class="carousel-inner h-100">
                 @foreach($heroBanners as $banner)
-                    {{-- one H1 per page for SEO: only the first slide uses h1 --}}
-                    @php $headTag = $loop->first ? 'h1' : 'p'; @endphp
+                    @php
+                        $bTitle = trim((string) $banner->title);
+                        $bSub   = trim((string) $banner->subtitle);
+                        $bBtn   = trim((string) $banner->button_text);
+                    @endphp
                     <div class="carousel-item h-100 {{ $loop->first ? 'active' : '' }}">
                         <div class="hero-slide text-white d-flex align-items-center">
                             <div class="hero-bg" style="background-image:url('{{ Storage::url($banner->image) }}');"></div>
                             <div class="hero-overlay"></div>
                             <div class="container position-relative text-center py-4">
-                                <{{ $headTag }} class="display-4 fw-bold hero-anim">{{ $banner->title ?: \App\Models\Setting::get('hero_title', 'Enterprise IT Products & Solutions') }}</{{ $headTag }}>
-                                <p class="lead text-white-50 hero-anim">{{ $banner->subtitle ?: \App\Models\Setting::get('hero_subtitle', 'For Businesses Across UAE') }}</p>
-                                <div class="hero-anim">
-                                    <a href="{{ route('products.index') }}" class="btn btn-brand btn-lg me-2">Explore Products</a>
-                                    <a href="{{ $banner->link_url ?: route('quote-request.create') }}" class="btn btn-outline-light btn-lg">{{ $banner->button_text ?: 'Request a Quote' }}</a>
-                                </div>
+                                {{-- one H1 per page for SEO: only the first slide uses h1.
+                                     If its title is left empty, a hidden H1 keeps the page heading for search engines. --}}
+                                @if($loop->first && $bTitle === '')
+                                    <h1 class="visually-hidden">{{ \App\Models\Setting::get('hero_title') ?: config('app.name') }}</h1>
+                                @endif
+                                @if($bTitle !== '')
+                                    @php $headTag = $loop->first ? 'h1' : 'p'; @endphp
+                                    <{{ $headTag }} class="display-4 fw-bold hero-anim">{{ $bTitle }}</{{ $headTag }}>
+                                @endif
+                                @if($bSub !== '')
+                                    <p class="lead text-white-50 hero-anim">{{ $bSub }}</p>
+                                @endif
+                                @if($bBtn !== '')
+                                    <div class="hero-anim">
+                                        <a href="{{ $banner->link_url ?: route('quote-request.create') }}" class="btn btn-outline-light btn-lg">{{ $bBtn }}</a>
+                                    </div>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -165,8 +179,8 @@
             <div class="container text-center py-4">
                 <h1 class="display-4 fw-bold">{{ \App\Models\Setting::get('hero_title', 'Enterprise IT Products & Solutions') }}</h1>
                 <p class="lead text-white-50">{{ \App\Models\Setting::get('hero_subtitle', 'For Businesses Across UAE') }}</p>
-                <a href="{{ route('products.index') }}" class="btn btn-brand btn-lg me-2">Explore Products</a>
-                <a href="{{ route('quote-request.create') }}" class="btn btn-outline-light btn-lg">Request a Quote</a>
+                <a href="{{ route('products.index') }}" class="btn btn-brand btn-lg me-2"></a>
+                <a href="{{ route('quote-request.create') }}" class="btn btn-outline-light btn-lg"></a>
             </div>
         </section>
     @endif
@@ -270,6 +284,9 @@
     </section>
     @endif
 
+    {{-- FEATURED PRODUCTS: up to 24, 8 per slide --}}
+    @include('frontend.partials.product-slider', ['id' => 'featuredProducts', 'eyebrow' => 'Top Picks', 'title' => 'Featured Products', 'products' => $featuredProducts, 'interval' => 6500])
+
     {{-- TOP BRANDS: grid, max 5 per row --}}
     @if($featuredBrands->isNotEmpty())
     <section class="py-5" style="background:var(--brand-red-light);">
@@ -295,8 +312,7 @@
 
 
 
-    {{-- FEATURED PRODUCTS: up to 24, 8 per slide --}}
-    @include('frontend.partials.product-slider', ['id' => 'featuredProducts', 'eyebrow' => 'Top Picks', 'title' => 'Featured Products', 'products' => $featuredProducts, 'interval' => 6500])
+    
 
     {{-- ============ NEW: everything below is added after the product listing ============ --}}
 
