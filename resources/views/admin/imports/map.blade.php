@@ -18,13 +18,50 @@
                         <select name="mapping[{{ $field }}]" class="form-select">
                             <option value="">— Skip —</option>
                             @foreach($headers as $header)
-                                <option value="{{ $header }}" @selected(strcasecmp($header, $field) === 0 || strcasecmp($header, str_replace('_', ' ', $field)) === 0)>
+                                <option value="{{ $header }}" @selected(($auto[$field] ?? null) === $header)>
                                     {{ $header }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
                 @endforeach
+            </div>
+        </div>
+
+        @php
+            // Best guess: SKU if the file has one, else the product ID (exports), else the name.
+            $defaultMatch = isset($auto['sku']) ? 'sku' : (isset($auto['id']) ? 'id' : 'name');
+        @endphp
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white fw-semibold">If a product already exists</div>
+            <div class="card-body row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Find existing products by</label>
+                    <select name="match_by" class="form-select">
+                        @foreach($matchFields as $key => $label)
+                            <option value="{{ $key }}" @selected(old('match_by', $defaultMatch) === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">The column you choose here must be mapped above. A row with an empty value in that column is treated as a new product.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label d-block">When a match is found</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="on_match" id="on_match_update" value="update" checked>
+                        <label class="form-check-label" for="on_match_update"><strong>Update</strong> - change only the columns that have a value. Empty cells keep the current data and current images are kept.</label>
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="radio" name="on_match" id="on_match_rewrite" value="rewrite">
+                        <label class="form-check-label" for="on_match_rewrite"><strong>Rewrite</strong> - replace the product with the CSV data. Empty cells clear the current value, and images are replaced when the row has new image links.</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <input type="hidden" name="add_new" value="0">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="add_new" id="add_new" value="1" checked>
+                        <label class="form-check-label" for="add_new">Add products that are not found as new products (untick to only update products that already exist)</label>
+                    </div>
+                </div>
             </div>
         </div>
 

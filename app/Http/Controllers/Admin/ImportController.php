@@ -49,6 +49,8 @@ class ImportController extends Controller
             'sampleRows' => $upload['sampleRows'],
             'systemFields' => $this->importService->systemFields,
             'originalFilename' => $request->file('csv_file')->getClientOriginalName(),
+            'auto' => $this->importService->autoMapping($upload['headers']),
+            'matchFields' => ProductImportService::MATCH_FIELDS,
         ]);
     }
 
@@ -63,7 +65,29 @@ class ImportController extends Controller
             'path' => ['required', 'string'],
             'original_filename' => ['required', 'string'],
             'mapping' => ['required', 'array'],
+            'match_by' => ['nullable', 'in:'.implode(',', array_keys(ProductImportService::MATCH_FIELDS))],
+            'on_match' => ['nullable', 'in:update,rewrite'],
+            'add_new' => ['nullable', 'boolean'],
         ]);
+
+        $mapping = array_filter($data['mapping']);
+        $options = $this->importService->normaliseOptions([
+            'match_by' => $data['match_by'] ?? null,
+            'on_match' => $data['on_match'] ?? null,
+            'add_new' => $request->boolean('add_new'),
+        ]);
+
+        if (empty($mapping['name'])) {
+            return redirect()->route('admin.imports.create')
+                ->withErrors('Map a CSV column to "Product Name" - it is required. Please upload the file again.');
+        }
+
+        if ($options['match_by'] !== 'none' && empty($mapping[$options['match_by']])) {
+            $label = ProductImportService::MATCH_FIELDS[$options['match_by']];
+
+            return redirect()->route('admin.imports.create')
+                ->withErrors("You chose to find existing products by {$label}, but no CSV column is mapped to it. Upload the file again and map that column, or pick another way to match.");
+        }
 
         if (! Storage::disk('local')->exists($data['path'])) {
             return back()->withErrors('The uploaded file could not be found — please upload it again.');
@@ -75,7 +99,7 @@ class ImportController extends Controller
             'user_id' => Auth::id(),
             'original_filename' => $data['original_filename'],
             'file_path' => $data['path'],
-            'column_mapping' => array_filter($data['mapping']),
+            'column_mapping' => $mapping + ['_options' => $options],
             'total_rows' => $totalRows,
             'status' => 'pending',
         ]);

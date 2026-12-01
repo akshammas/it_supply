@@ -21,6 +21,7 @@ use Throwable;
 class ProductImportService
 {
     public array $systemFields = [
+        'id' => 'Product ID (existing product ID, e.g. from an export)',
         'name' => 'Product Name',
         'sku' => 'SKU',
         'model_number' => 'Model Number',
@@ -36,8 +37,87 @@ class ProductImportService
         'images' => 'Image URLs (comma-separated)',
     ];
 
+    /** What an existing product can be recognised by. */
+    public const MATCH_FIELDS = [
+        'sku' => 'SKU',
+        'id' => 'Product ID',
+        'name' => 'Product Name',
+        'model_number' => 'Model Number',
+        'none' => "Don't match - always add as new",
+    ];
+
+    /** Other column names recognised automatically on the mapping screen. */
+    protected array $aliases = [
+        'id' => ['id', 'product id'],
+        'name' => ['name', 'product name', 'title'],
+        'sku' => ['sku'],
+        'model_number' => ['model number', 'model', 'mpn', 'part number'],
+        'short_description' => ['short description', 'short discription'],
+        'description' => ['description', 'discription', 'full description'],
+        'seo_title' => ['seo title', 'meta title'],
+        'seo_description' => ['seo description', 'meta description'],
+        'brand' => ['brand', 'brands'],
+        'category' => ['category', 'categories'],
+        'price' => ['price', 'regular price'],
+        'price_type' => ['price type'],
+        'stock' => ['stock', 'stock quantity', 'quantity'],
+        'images' => ['images', 'image', 'image urls', 'image url'],
+    ];
+
     public function __construct(protected ImageService $images)
     {
+    }
+
+    /**
+     * Picks a CSV column for each product field by name (case-insensitive, "_" and
+     * "-" count as spaces). Each field and each column is used once.
+     *
+     * @return array<string,string>  field => header
+     */
+    public function autoMapping(array $headers): array
+    {
+        $map = [];
+
+        foreach ($headers as $header) {
+            $h = Str::lower(trim(str_replace(['_', '-'], ' ', ltrim((string) $header, "\xEF\xBB\xBF"))));
+
+            foreach ($this->aliases as $field => $names) {
+                if (! isset($map[$field]) && in_array($h, $names, true)) {
+                    $map[$field] = $header;
+                    break;
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /** Cleans the "if the product already exists" choices made on the mapping screen. */
+    public function normaliseOptions(?array $options): array
+    {
+        $options ??= [];
+
+        return [
+            'match_by' => array_key_exists($options['match_by'] ?? '', self::MATCH_FIELDS) ? $options['match_by'] : 'sku',
+            'on_match' => in_array($options['on_match'] ?? '', ['update', 'rewrite'], true) ? $options['on_match'] : 'update',
+            'add_new' => (bool) ($options['add_new'] ?? true),
+        ];
+    }
+
+    protected function findExisting(array $row, string $matchBy): ?Product
+    {
+        $value = trim((string) ($row[$matchBy] ?? ''));
+
+        if ($value === '' || $matchBy === 'none') {
+            return null;
+        }
+
+        return match ($matchBy) {
+            'id' => ctype_digit($value) ? Product::find((int) $value) : null,
+            'name' => Product::whereRaw('LOWER(name) = ?', [Str::lower($value)])->orderBy('id')->first(),
+            'sku', 'model_number' => Product::where($matchBy, $value)->orderBy('id')->first(),
+            default => null,
+        };
     }
 
     public function handleUpload(\Illuminate\Http\UploadedFile $file): array
@@ -104,8 +184,8 @@ class ProductImportService
 
             $row = [];
             foreach ($mapping as $systemField => $csvColumn) {
-                if ($csvColumn === null || $csvColumn === '') {
-                    continue;
+                if ($csvColumn === null || $csvColumn === '' || str_starts_with((string) $systemField, '_')) {
+                    continue;   // "_options" holds the import settings, not a column
                 }
                 $columnIndex = array_search($csvColumn, $headers, true);
                 $value = $columnIndex !== false ? trim((string) ($raw[$columnIndex] ?? '')) : null;
@@ -155,10 +235,22 @@ class ProductImportService
      * 10 image URLs per product where 1 is broken should still import
      * the product with its other 9 images, not fail the whole row.
      */
-    public function processRow(array $row): array
+    public function processRow(array $row, array $options = []): array
     {
+        $options = $this->normaliseOptions($options);
+        $rewrite = $options['on_match'] === 'rewrite';
+
         if (empty($row['name'])) {
             throw new \RuntimeException('Missing product name');
+        }
+
+        // Is this product already in the database? (by SKU, ID, name or model number)
+        $existing = $this->findExisting($row, $options['match_by']);
+
+        if (! $existing && ! $options['add_new']) {
+            $label = self::MATCH_FIELDS[$options['match_by']] ?? $options['match_by'];
+
+            return ['result' => 'skipped', 'warnings' => ["Skipped: no existing product with this {$label} (adding new products is switched off)."]];
         }
 
         // Brand/category are auto-created if they don't already exist,
@@ -204,7 +296,11 @@ class ProductImportService
         $downloadedImages = [];
         $warnings = [];
 
-        if (! empty($row['images'])) {
+        // Update keeps a product's current images (so importing the same file again does not
+        // pile up copies); Rewrite and new products download the images from the row.
+        $wantImages = ! $existing || $rewrite || $existing->images()->doesntExist();
+
+        if (! empty($row['images']) && $wantImages) {
             $imageDeadline = microtime(true) + 40;   // slow image links must not block one product forever
 
             foreach (array_filter(array_map('trim', explode(',', $row['images']))) as $url) {
@@ -222,7 +318,14 @@ class ProductImportService
         }
 
         $sku = $row['sku'] ?? null;
-        $existing = $sku ? Product::where('sku', $sku)->first() : null;
+
+        if ($sku !== null && $sku !== '') {
+            $taken = Product::where('sku', $sku)->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))->first();
+
+            if ($taken) {
+                throw new \RuntimeException("SKU {$sku} is already used by another product (ID {$taken->id}).");
+            }
+        }
 
         $data = array_filter([
             'name' => $row['name'],
@@ -237,9 +340,35 @@ class ProductImportService
             'brand_id' => $brandId,
             'category_id' => $categoryId,
             'price' => $row['price'] ?? null,
-            'price_type' => $row['price_type'] ?? 'on_request',
-            'stock' => $row['stock'] ?? 0,
+            // Defaults only for NEW products: an update must not reset an existing price type or stock.
+            'price_type' => $row['price_type'] ?? ($existing ? null : 'on_request'),
+            'stock' => $row['stock'] ?? ($existing ? null : 0),
         ], fn ($v) => $v !== null && $v !== '');
+
+        // Rewrite: a mapped column that is empty in the CSV clears the product's current value.
+        if ($existing && $rewrite) {
+            $blank = fn (string $key) => array_key_exists($key, $row) && ($row[$key] === null || $row[$key] === '');
+
+            foreach (['model_number', 'short_description', 'description', 'price', 'sku'] as $field) {
+                if ($blank($field)) {
+                    $data[$field] = null;
+                }
+            }
+            foreach (['seo_title' => 'meta_title', 'seo_description' => 'meta_description'] as $key => $column) {
+                if ($blank($key)) {
+                    $data[$column] = null;
+                }
+            }
+            if ($blank('brand')) {
+                $data['brand_id'] = null;
+            }
+            if ($blank('category')) {
+                $data['category_id'] = null;
+            }
+            if ($blank('stock')) {
+                $data['stock'] = 0;
+            }
+        }
 
         if ($existing) {
             unset($data['slug']);
@@ -252,6 +381,15 @@ class ProductImportService
             $data['condition'] = 'new';
             $product = Product::create($data);
             $result = 'imported';
+        }
+
+        // Rewrite: the images downloaded from the CSV replace the old ones (only when at least one
+        // downloaded, so a broken link never leaves a product without pictures).
+        if ($existing && $rewrite && $downloadedImages) {
+            foreach ($product->images as $old) {
+                $this->images->delete($old->image);
+                $old->delete();
+            }
         }
 
         $existingImageCount = $product->images()->count();

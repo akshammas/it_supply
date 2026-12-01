@@ -63,6 +63,8 @@ class ProcessProductImportChunk implements ShouldQueue
 
         $rows = $service->readChunk($import->file_path, $headers, $import->column_mapping, $this->offset, $this->chunkSize);
 
+        $options = $import->column_mapping['_options'] ?? [];   // how to treat products that already exist
+
         $errors = $import->errors ?? [];
         $imported = $import->imported_count;
         $updated = $import->updated_count;
@@ -73,13 +75,13 @@ class ProcessProductImportChunk implements ShouldQueue
             $rowNumber = $this->offset + $i + 2;   // spreadsheet row number (row 1 = headers)
 
             try {
-                $outcome = $service->processRow($row);
+                $outcome = $service->processRow($row, $options);
 
                 if ($outcome['result'] === 'imported') {
                     $imported++;
-                } else {
+                } elseif ($outcome['result'] === 'updated') {
                     $updated++;
-                }
+                }   // 'skipped' rows are only listed in the notes
 
                 foreach ($outcome['warnings'] as $warning) {
                     $errors[] = ['row' => $rowNumber, 'message' => $this->sanitizeMessage($warning)];
