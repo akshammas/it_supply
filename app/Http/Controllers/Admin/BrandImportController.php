@@ -37,7 +37,7 @@ class BrandImportController extends Controller
             'sampleRows' => $upload['sampleRows'],
             'total' => $upload['total'],
             'systemFields' => $this->service->systemFields,
-            'service' => $this->service,
+            'auto' => $this->service->autoMapping($upload['headers']),
         ]);
     }
 
@@ -48,6 +48,9 @@ class BrandImportController extends Controller
             'path' => ['required', 'string'],
             'mapping' => ['required', 'array'],
             'mapping.name' => ['required', 'string'],
+            // Every mapped field must be listed: validate() only returns keys that have a rule,
+            // so without this line only "name" would reach the import and all other columns would be dropped.
+            'mapping.*' => ['nullable', 'string', 'max:255'],
             'offset' => ['required', 'integer', 'min:0'],
             'replace_logos' => ['nullable', 'boolean'],
         ]);

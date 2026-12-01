@@ -7,6 +7,14 @@
     <div id="map-step">
         <p class="text-muted">Your file has <strong>{{ $total }}</strong> {{ \Illuminate\Support\Str::plural('row', $total) }}. Match each brand field to the corresponding column in your CSV. Leave a field on "Skip" to ignore it. Only <strong>Brand Name</strong> is required.</p>
 
+        @php $ignored = collect($headers)->reject(fn ($h) => in_array($h, $auto, true))->filter()->values(); @endphp
+        @if($ignored->isNotEmpty())
+            <div class="alert alert-warning small">
+                These CSV columns were not matched to a field and will be <strong>ignored</strong> unless you pick them below:
+                <strong>{{ $ignored->implode(', ') }}</strong>
+            </div>
+        @endif
+
         <form id="brand-import-form" onsubmit="return false;">
             <div class="card shadow-sm mb-3">
                 <div class="card-body row g-3">
@@ -16,7 +24,7 @@
                             <select name="{{ $field }}" class="form-select" data-field="{{ $field }}">
                                 <option value="">— Skip —</option>
                                 @foreach($headers as $header)
-                                    <option value="{{ $header }}" @selected($service->guessField($header) === $field)>{{ $header }}</option>
+                                    <option value="{{ $header }}" @selected(($auto[$field] ?? null) === $header)>{{ $header }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -71,6 +79,11 @@
             <div class="col-md-4"><div class="card text-center shadow-sm border-danger"><div class="card-body"><div class="fs-3 fw-bold text-danger" id="n-failed">0</div><div class="text-muted small">Failed</div></div></div></div>
         </div>
 
+        <div class="card shadow-sm mb-3 d-none" id="saved-card">
+            <div class="card-header bg-white fw-semibold">Data saved</div>
+            <div class="card-body small" id="saved-body"></div>
+        </div>
+
         <div class="card shadow-sm mb-3 d-none" id="notes-card">
             <div class="card-header bg-white fw-semibold">Notes and errors <span class="text-muted fw-normal small" id="notes-count"></span></div>
             <table class="table table-sm mb-0">
@@ -94,6 +107,8 @@
 
             var $ = function (id) { return document.getElementById(id); };
             var totals = { created: 0, updated: 0, failed: 0 };
+            var saved = {};
+            var savedLabels = { logo: 'Logos', website: 'Websites', description: 'Descriptions', seo_content: 'Page content', meta_title: 'SEO titles', meta_description: 'SEO descriptions', status: 'Status', sort_order: 'Sort order' };
             var noteCount = 0, shownNotes = 0, MAX_SHOWN = 300;
 
             function mapping() {
@@ -119,6 +134,14 @@
                     $('notes-card').classList.remove('d-none');
                     $('notes-count').textContent = '(' + noteCount + (noteCount > shownNotes ? ', first ' + shownNotes + ' shown' : '') + ')';
                 }
+            }
+
+            function showSaved() {
+                var parts = Object.keys(savedLabels).map(function (k) {
+                    return '<span class="me-3 d-inline-block"><strong>' + (saved[k] || 0) + '</strong> ' + savedLabels[k] + '</span>';
+                });
+                $('saved-body').innerHTML = parts.join('');
+                $('saved-card').classList.remove('d-none');
             }
 
             function update(next) {
@@ -157,8 +180,10 @@
                     });
                 }).then(function (d) {
                     totals.created += d.created; totals.updated += d.updated; totals.failed += d.failed;
+                    Object.keys(d.saved || {}).forEach(function (k) { saved[k] = (saved[k] || 0) + d.saved[k]; });
                     addNotes(d.errors);
                     update(d.next);
+                    showSaved();
 
                     if (d.done) {
                         $('run-status').textContent = 'Import finished';

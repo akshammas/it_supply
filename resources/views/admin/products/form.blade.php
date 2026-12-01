@@ -60,7 +60,11 @@
                         <div class="col-12"><label class="form-label">Short Description</label>
                             <textarea name="short_description" rows="2" class="form-control">{{ old('short_description', $product->short_description) }}</textarea></div>
                         <div class="col-12"><label class="form-label">Full Description</label>
-                            <textarea name="description" rows="6" class="form-control">{{ old('description', $product->description) }}</textarea></div>
+                            <textarea name="description" rows="14" class="form-control font-monospace" style="font-size:.85rem;"
+                                      placeholder="# HPE ProLiant DL380 Gen11 Server&#10;## Overview&#10;Intro paragraph about the product...&#10;## Key features&#10;- Performance: Latest Intel Xeon processors.&#10;- Reliability: Built for 24/7 operation.">{{ old('description', $product->description) }}</textarea>
+                            <div class="form-text">
+                                Works like the brand Page content. Paste plain text, Markdown-style text or HTML. In plain text, a short line with no full stop at the end becomes a heading, <code># Heading</code> and <code>## Sub-heading</code> make headings, lines starting with <code>-</code> or <code>*</code> become bullets (the text before the first colon is made bold), and <code>[text](https://...)</code> makes a link. If the text contains HTML tags it is shown exactly as written.
+                            </div></div>
 
                         <div class="col-md-6"><label class="form-label">SEO Title</label>
                             <input type="text" name="meta_title" maxlength="255" value="{{ old('meta_title', $product->meta_title) }}" class="form-control" placeholder="Shown in Google. About 50-60 characters">

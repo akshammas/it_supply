@@ -44,7 +44,7 @@ class BrandImportService
     /** Other column names recognised automatically on the mapping screen. */
     protected array $aliases = [
         'name' => ['brand', 'brand name', 'brands', 'title'],
-        'logo' => ['logo url', 'image', 'image url', 'brand logo'],
+        'logo' => ['logo url', 'image', 'images', 'image url', 'image link', 'logos', 'brand logo', 'brand image'],
         'website' => ['url', 'website url', 'site', 'official website', 'official site'],
         'description' => ['short description', 'about'],
         'seo_content' => ['page content', 'content', 'long description'],
@@ -54,6 +54,7 @@ class BrandImportService
         'sort_order' => ['order', 'position', 'sort'],
     ];
 
+    /** Exact name / alias match only. */
     public function guessField(string $header): ?string
     {
         // Headers are often misspelt ("Discription"), so normalise that first.
@@ -67,6 +68,55 @@ class BrandImportService
         }
 
         return null;
+    }
+
+    /** Looser match on keywords ("Brand Images", "Logo link", "Meta Desc", "Site URL"...). */
+    protected function fuzzyField(string $header): ?string
+    {
+        $h = Str::lower(trim(preg_replace('/[^a-z0-9]+/i', ' ', $header)));
+        $h = str_replace('discription', 'description', $h);
+        $has = fn (string ...$words) => (bool) array_filter($words, fn ($w) => str_contains($h, $w));
+
+        return match (true) {
+            $has('logo', 'image', 'photo', 'picture', 'thumbnail') => 'logo',
+            $has('website', 'url', 'link', 'domain') => 'website',
+            $has('meta', 'seo') && $has('title') => 'meta_title',
+            $has('meta', 'seo') && $has('desc') => 'meta_description',
+            $has('content', 'body') => 'seo_content',
+            $has('desc') => 'description',
+            $has('slug') => 'slug',
+            $has('status', 'active', 'enabled') => 'status',
+            $has('sort', 'order', 'position') => 'sort_order',
+            $has('name', 'brand') => 'name',
+            default => null,
+        };
+    }
+
+    /**
+     * Picks a CSV column for every brand field: exact names first, then keyword
+     * matches. Each field and each column is used once.
+     *
+     * @return array<string,string>  field => header
+     */
+    public function autoMapping(array $headers): array
+    {
+        $map = [];
+        $used = [];
+
+        foreach ([false, true] as $fuzzy) {
+            foreach ($headers as $header) {
+                if (isset($used[$header]) || $header === '') {
+                    continue;
+                }
+                $field = $fuzzy ? $this->fuzzyField($header) : $this->guessField($header);
+                if ($field && ! isset($map[$field])) {
+                    $map[$field] = $header;
+                    $used[$header] = true;
+                }
+            }
+        }
+
+        return $map;
     }
 
     /** Stores the upload and returns its headers, a few sample rows and the row count. */
@@ -128,7 +178,7 @@ class BrandImportService
             }
         }
 
-        $result = ['created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'next' => $offset, 'done' => false];
+        $result = ['created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'saved' => [], 'next' => $offset, 'done' => false];
 
         // 1) Read this step's rows.
         $items = [];
@@ -156,6 +206,10 @@ class BrandImportService
         // 2) Find which rows need a logo and download them all at the same time.
         foreach ($items as &$item) {
             $item['existing'] = $this->findExisting($item['row']);
+            // Cells sometimes hold several links; the first one is used.
+            if (($item['row']['logo'] ?? '') !== '' && preg_match('#https?://[^\s,|"\']+#i', $item['row']['logo'], $m)) {
+                $item['row']['logo'] = $m[0];
+            }
             $url = $item['row']['logo'] ?? '';
             $item['needsLogo'] = $url !== '' && (! $item['existing'] || ! $item['existing']->logo || $replaceLogos);
         }
@@ -172,6 +226,9 @@ class BrandImportService
                 $logo = $item['needsLogo'] ? ($logos[$item['row']['logo']] ?? ['error' => 'no response']) : null;
                 $outcome = $this->processRow($item['row'], $item['existing'], $logo);
                 $result[$outcome['result']]++;
+                foreach ($outcome['saved'] as $field) {
+                    $result['saved'][$field] = ($result['saved'][$field] ?? 0) + 1;
+                }
 
                 foreach ($outcome['warnings'] as $warning) {
                     $result['errors'][] = ['row' => $item['number'], 'message' => $warning];
@@ -272,18 +329,27 @@ class BrandImportService
 
         if ($existing) {
             $oldLogo = $existing->logo;
-            $existing->update($data);
+            $existing->forceFill($data)->save();
 
             if ($newLogo && $oldLogo && $oldLogo !== $newLogo) {
                 Storage::disk('public')->delete($oldLogo);
             }
 
-            return ['result' => 'updated', 'warnings' => $warnings];
+            return ['result' => 'updated', 'warnings' => $warnings, 'saved' => $this->savedFields($data)];
         }
 
-        Brand::create($data);
+        (new Brand)->forceFill($data)->save();
 
-        return ['result' => 'created', 'warnings' => $warnings];
+        return ['result' => 'created', 'warnings' => $warnings, 'saved' => $this->savedFields($data)];
+    }
+
+    /** Which importable fields this row actually saved (shown as totals after the import). */
+    protected function savedFields(array $data): array
+    {
+        return array_values(array_intersect(
+            ['logo', 'website', 'description', 'seo_content', 'meta_title', 'meta_description', 'status', 'sort_order'],
+            array_keys($data)
+        ));
     }
 
     /**
@@ -313,7 +379,11 @@ class BrandImportService
             foreach ($valid as $i => $url) {
                 $pool->as('u'.$i)
                     ->connectTimeout(5)->timeout(12)
-                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; BrandImporter/1.0)'])
+                    ->withHeaders([
+                        // Some sites refuse requests that don't look like a browser.
+                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+                        'Accept' => 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5',
+                    ])
                     ->withOptions([
                         'allow_redirects' => [
                             'max' => 3,

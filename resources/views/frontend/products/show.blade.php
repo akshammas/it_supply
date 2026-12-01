@@ -211,7 +211,8 @@
                 <div class="tab-content">
                     @if($hasOverview)
                         <div class="tab-pane fade show active pd-pane" id="pdOverview" role="tabpanel">
-                            <div class="pd-content">{!! nl2br(e($product->description)) !!}</div>
+                            {{-- Full Description is written like the brand "Page content": plain text, Markdown-style (# / ## headings, - bullets, [text](url)) or HTML. --}}
+                            <div class="pd-content listing-seo">{!! \App\Support\PageContent::render($product->description) !!}</div>
                         </div>
                     @endif
 
