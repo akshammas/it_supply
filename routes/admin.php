@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\PopupController;
 use App\Http\Controllers\Admin\PopupLeadController;
+use App\Http\Controllers\Admin\BrandImportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -47,6 +48,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::resource('categories', CategoryController::class)->except('show');
         Route::resource('brands', BrandController::class)->except('show');
+        Route::get('brands/import', [BrandImportController::class, 'create'])->name('brands.import.create');
+        Route::get('brands/import/sample', [BrandImportController::class, 'sample'])->name('brands.import.sample');
+        Route::post('brands/import/preview', [BrandImportController::class, 'preview'])->name('brands.import.preview');
+        Route::post('brands/import/run', [BrandImportController::class, 'run'])->name('brands.import.run');
+        Route::get('brands/export', [BrandImportController::class, 'export'])->name('brands.export');
 
         Route::get('specifications', [SpecificationGroupController::class, 'index'])->name('specifications.index');
         Route::post('specification-groups', [SpecificationGroupController::class, 'store'])->name('specification-groups.store');

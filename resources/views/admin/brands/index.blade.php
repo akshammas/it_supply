@@ -4,7 +4,11 @@
 @section('content')
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">Brands</h3>
-        <a href="{{ route('admin.brands.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Brand</a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('admin.brands.export') }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Export CSV</a>
+            <a href="{{ route('admin.brands.import.create') }}" class="btn btn-outline-secondary"><i class="bi bi-upload me-1"></i>Import CSV / Excel</a>
+            <a href="{{ route('admin.brands.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Brand</a>
+        </div>
     </div>
 
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
