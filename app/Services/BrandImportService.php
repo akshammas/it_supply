@@ -150,8 +150,9 @@ class BrandImportService
      *
      * @return array{created:int, updated:int, failed:int, errors:array<int,array{row:int,message:string}>, next:int, done:bool}
      */
-    public function importChunk(string $path, array $mapping, int $offset, bool $replaceLogos = false): array
+    public function importChunk(string $path, array $mapping, int $offset, bool $replaceLogos = false, array $options = []): array
     {
+        $options = $this->normaliseOptions($options);
         @set_time_limit(0);
         @ini_set('memory_limit', '512M');
 
@@ -178,7 +179,7 @@ class BrandImportService
             }
         }
 
-        $result = ['created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'saved' => [], 'next' => $offset, 'done' => false];
+        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => [], 'saved' => [], 'next' => $offset, 'done' => false];
 
         // 1) Read this step's rows.
         $items = [];
@@ -205,13 +206,16 @@ class BrandImportService
 
         // 2) Find which rows need a logo and download them all at the same time.
         foreach ($items as &$item) {
-            $item['existing'] = $this->findExisting($item['row']);
+            $item['existing'] = $this->findExisting($item['row'], $options['match_by']);
             // Cells sometimes hold several links; the first one is used.
             if (($item['row']['logo'] ?? '') !== '' && preg_match('#https?://[^\s,|"\']+#i', $item['row']['logo'], $m)) {
                 $item['row']['logo'] = $m[0];
             }
             $url = $item['row']['logo'] ?? '';
-            $item['needsLogo'] = $url !== '' && (! $item['existing'] || ! $item['existing']->logo || $replaceLogos);
+            // Rewrite always replaces the logo when the file has a new one.
+            $replace = $replaceLogos || $options['on_match'] === 'rewrite';
+            $skipRow = ! $item['existing'] && ! $options['add_new'];
+            $item['needsLogo'] = ! $skipRow && $url !== '' && (! $item['existing'] || ! $item['existing']->logo || $replace);
         }
         unset($item);
 
@@ -223,8 +227,14 @@ class BrandImportService
         // 3) Save the brands.
         foreach ($items as $item) {
             try {
+                if (! $item['existing'] && ! $options['add_new']) {
+                    $result['skipped']++;
+                    $result['errors'][] = ['row' => $item['number'], 'message' => 'Skipped: "'.($item['row']['name'] ?? '').'" is not in your brands yet (adding new brands is turned off).'];
+                    continue;
+                }
+
                 $logo = $item['needsLogo'] ? ($logos[$item['row']['logo']] ?? ['error' => 'no response']) : null;
-                $outcome = $this->processRow($item['row'], $item['existing'], $logo);
+                $outcome = $this->processRow($item['row'], $item['existing'], $logo, $options['on_match'] === 'rewrite');
                 $result[$outcome['result']]++;
                 foreach ($outcome['saved'] as $field) {
                     $result['saved'][$field] = ($result['saved'][$field] ?? 0) + 1;
@@ -246,22 +256,47 @@ class BrandImportService
         return $result;
     }
 
-    protected function findExisting(array $row): ?Brand
+    /**
+     * Cleans the "if a brand already exists" choices; anything unknown falls back to the safe default
+     * (match by slug when the file has one, otherwise by name; update, never clear data; add new brands).
+     */
+    public function normaliseOptions(array $options): array
+    {
+        $matchBy = in_array($options['match_by'] ?? 'auto', ['auto', 'name', 'slug', 'none'], true) ? ($options['match_by'] ?? 'auto') : 'auto';
+        $addNew = ! array_key_exists('add_new', $options)
+            || filter_var($options['add_new'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
+
+        return [
+            'match_by' => $matchBy,
+            'on_match' => ($options['on_match'] ?? 'update') === 'rewrite' ? 'rewrite' : 'update',
+            // Without matching every row is new, so "add new" cannot be off.
+            'add_new' => $matchBy === 'none' ? true : $addNew,
+        ];
+    }
+
+    protected function findExisting(array $row, string $matchBy = 'auto'): ?Brand
     {
         $name = $row['name'] ?? '';
-        if ($name === '') {
+        if ($name === '' || $matchBy === 'none') {
             return null;
         }
 
-        // A slug identifies a brand exactly; names can legitimately repeat in a file.
-        if (! empty($row['slug'])) {
-            return Brand::where('slug', Str::slug($row['slug']))->first();
+        $slug = ! empty($row['slug']) ? Str::slug($row['slug']) : '';
+
+        if ($matchBy === 'slug') {
+            // The Slug column, or the slug the name would get when the cell is blank.
+            return Brand::where('slug', $slug !== '' ? $slug : Str::slug($name))->first();
+        }
+
+        // "auto": a slug identifies a brand exactly; names can legitimately repeat in a file.
+        if ($matchBy === 'auto' && $slug !== '') {
+            return Brand::where('slug', $slug)->first();
         }
 
         return Brand::whereRaw('LOWER(name) = ?', [Str::lower($name)])->first();
     }
 
-    protected function processRow(array $row, ?Brand $existing, ?array $logo): array
+    protected function processRow(array $row, ?Brand $existing, ?array $logo, bool $rewrite = false): array
     {
         $name = $row['name'] ?? '';
         if ($name === '') {
@@ -301,6 +336,16 @@ class BrandImportService
                 $data['sort_order'] = (int) $row['sort_order'];
             } else {
                 $warnings[] = "Sort order \"{$row['sort_order']}\" is not a whole number, left unchanged.";
+            }
+        }
+
+        // Rewrite: a column that is in the mapping but empty in this row clears the saved value
+        // (name, slug, logo, status and sort order are never cleared).
+        if ($existing && $rewrite) {
+            foreach (['description', 'seo_content', 'meta_title', 'meta_description', 'website'] as $field) {
+                if (array_key_exists($field, $row) && ($row[$field] ?? '') === '') {
+                    $data[$field] = null;
+                }
             }
         }
 
@@ -348,7 +393,7 @@ class BrandImportService
     {
         return array_values(array_intersect(
             ['logo', 'website', 'description', 'seo_content', 'meta_title', 'meta_description', 'status', 'sort_order'],
-            array_keys($data)
+            array_keys(array_filter($data, fn ($v) => $v !== null))
         ));
     }
 

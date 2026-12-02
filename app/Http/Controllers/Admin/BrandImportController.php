@@ -53,6 +53,9 @@ class BrandImportController extends Controller
             'mapping.*' => ['nullable', 'string', 'max:255'],
             'offset' => ['required', 'integer', 'min:0'],
             'replace_logos' => ['nullable', 'boolean'],
+            'match_by' => ['nullable', 'in:auto,name,slug,none'],
+            'on_match' => ['nullable', 'in:update,rewrite'],
+            'add_new' => ['nullable', 'boolean'],
         ]);
 
         // Only files this feature stored itself.
@@ -67,6 +70,11 @@ class BrandImportController extends Controller
             $data['mapping'],
             (int) $data['offset'],
             (bool) ($data['replace_logos'] ?? false),
+            [
+                'match_by' => $data['match_by'] ?? 'auto',
+                'on_match' => $data['on_match'] ?? 'update',
+                'add_new' => $data['add_new'] ?? true,
+            ],
         ));
     }
 

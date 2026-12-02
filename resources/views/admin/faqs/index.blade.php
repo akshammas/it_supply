@@ -15,6 +15,8 @@
                     @endforeach
                 </select>
             </form>
+            <a href="{{ route('admin.faqs.export') }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Export CSV</a>
+            <a href="{{ route('admin.faqs.import.create') }}" class="btn btn-outline-secondary"><i class="bi bi-upload me-1"></i>Import CSV</a>
             <a href="{{ route('admin.faqs.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add FAQ</a>
         </div>
     </div>

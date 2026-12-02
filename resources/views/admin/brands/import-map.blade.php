@@ -29,11 +29,42 @@
                             </select>
                         </div>
                     @endforeach
-                    <div class="col-12">
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white fw-semibold">If a brand already exists</div>
+                <div class="card-body row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="match_by">Find existing brands by</label>
+                        <select id="match_by" class="form-select">
+                            <option value="auto">Slug if the file has one, otherwise Brand Name</option>
+                            <option value="name">Brand Name</option>
+                            <option value="slug">Slug (or the slug made from the name when blank)</option>
+                            <option value="none">Don't match - add every row as a new brand</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="on-match-wrap">
+                        <label class="form-label">When a match is found</label>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="replace_logos">
-                            <label class="form-check-label" for="replace_logos">Replace logos of brands that already have one (otherwise their current logo is kept)</label>
+                            <input class="form-check-input" type="radio" name="on_match" id="on_match_update" value="update" checked>
+                            <label class="form-check-label" for="on_match_update"><strong>Update</strong> - change only the columns that have a value; empty cells keep what is saved</label>
                         </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="on_match" id="on_match_rewrite" value="rewrite">
+                            <label class="form-check-label" for="on_match_rewrite"><strong>Rewrite</strong> - empty cells in mapped columns clear the saved value, and a new logo replaces the old one</label>
+                        </div>
+                    </div>
+                    <div class="col-12" id="add-new-wrap">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="add_new" checked>
+                            <label class="form-check-label" for="add_new">Add brands that are not found as new brands (untick to only update existing brands)</label>
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="replace_logos">
+                            <label class="form-check-label" for="replace_logos">Replace logos of brands that already have one (otherwise their current logo is kept; Rewrite always replaces)</label>
+                        </div>
+                        <div class="form-text">An existing brand's slug (web address) is never changed by an import, so links keep working.</div>
                     </div>
                 </div>
             </div>
@@ -74,9 +105,10 @@
         </div>
 
         <div class="row g-3 mb-3">
-            <div class="col-md-4"><div class="card text-center shadow-sm"><div class="card-body"><div class="fs-3 fw-bold text-success" id="n-created">0</div><div class="text-muted small">Created (new)</div></div></div></div>
-            <div class="col-md-4"><div class="card text-center shadow-sm"><div class="card-body"><div class="fs-3 fw-bold text-primary" id="n-updated">0</div><div class="text-muted small">Updated (existing)</div></div></div></div>
-            <div class="col-md-4"><div class="card text-center shadow-sm border-danger"><div class="card-body"><div class="fs-3 fw-bold text-danger" id="n-failed">0</div><div class="text-muted small">Failed</div></div></div></div>
+            <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body"><div class="fs-3 fw-bold text-success" id="n-created">0</div><div class="text-muted small">Created (new)</div></div></div></div>
+            <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body"><div class="fs-3 fw-bold text-primary" id="n-updated">0</div><div class="text-muted small">Updated (existing)</div></div></div></div>
+            <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body"><div class="fs-3 fw-bold text-secondary" id="n-skipped">0</div><div class="text-muted small">Skipped</div></div></div></div>
+            <div class="col-md-3"><div class="card text-center shadow-sm border-danger"><div class="card-body"><div class="fs-3 fw-bold text-danger" id="n-failed">0</div><div class="text-muted small">Failed</div></div></div></div>
         </div>
 
         <div class="card shadow-sm mb-3 d-none" id="saved-card">
@@ -106,9 +138,10 @@
             var token = document.querySelector('meta[name="csrf-token"]');
 
             var $ = function (id) { return document.getElementById(id); };
-            var totals = { created: 0, updated: 0, failed: 0 };
+            var totals = { created: 0, updated: 0, skipped: 0, failed: 0 };
             var saved = {};
             var savedLabels = { logo: 'Logos', website: 'Websites', description: 'Descriptions', seo_content: 'Page content', meta_title: 'SEO titles', meta_description: 'SEO descriptions', status: 'Status', sort_order: 'Sort order' };
+            var chosen = {};
             var noteCount = 0, shownNotes = 0, MAX_SHOWN = 300;
 
             function mapping() {
@@ -151,6 +184,7 @@
                 $('run-count').textContent = Math.min(next, total) + ' / ' + total + ' rows';
                 $('n-created').textContent = totals.created;
                 $('n-updated').textContent = totals.updated;
+                $('n-skipped').textContent = totals.skipped;
                 $('n-failed').textContent = totals.failed;
             }
 
@@ -164,6 +198,11 @@
                 $('finish-links').classList.remove('d-none');
             }
 
+            function options() {
+                var rw = document.querySelector('input[name="on_match"]:checked');
+                return { match_by: $('match_by').value, on_match: rw ? rw.value : 'update', add_new: $('add_new').checked };
+            }
+
             function step(offset, replace, attempt) {
                 fetch(runUrl, {
                     method: 'POST',
@@ -172,14 +211,14 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': token ? token.getAttribute('content') : '',
                     },
-                    body: JSON.stringify({ path: path, mapping: mapping(), offset: offset, replace_logos: replace }),
+                    body: JSON.stringify(Object.assign({ path: path, mapping: mapping(), offset: offset, replace_logos: replace }, chosen)),
                 }).then(function (res) {
                     return res.json().catch(function () { return {}; }).then(function (data) {
                         if (!res.ok) { var e = new Error(data.message || ('Server error ' + res.status)); e.status = res.status; throw e; }
                         return data;
                     });
                 }).then(function (d) {
-                    totals.created += d.created; totals.updated += d.updated; totals.failed += d.failed;
+                    totals.created += d.created; totals.updated += d.updated; totals.skipped += (d.skipped || 0); totals.failed += d.failed;
                     Object.keys(d.saved || {}).forEach(function (k) { saved[k] = (saved[k] || 0) + d.saved[k]; });
                     addNotes(d.errors);
                     update(d.next);
@@ -207,8 +246,19 @@
                 });
             }
 
+            function syncOptions() {
+                var none = $('match_by').value === 'none';
+                document.querySelectorAll('input[name="on_match"]').forEach(function (r) { r.disabled = none; });
+                $('add_new').disabled = none;
+                if (none) $('add_new').checked = true;
+            }
+            $('match_by').addEventListener('change', syncOptions);
+
             $('start-import').addEventListener('click', function () {
                 if (!mapping().name) { alert('Choose the CSV column for "Brand Name" first.'); return; }
+                chosen = options();
+                if (chosen.on_match === 'rewrite' && chosen.match_by !== 'none' &&
+                    !confirm('Rewrite will clear saved descriptions, page content, SEO fields and websites of matching brands wherever the mapped CSV cell is empty. Continue?')) { return; }
                 $('map-step').classList.add('d-none');
                 $('run-step').classList.remove('d-none');
                 update(0);

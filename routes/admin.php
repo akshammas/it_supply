@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\PopupController;
 use App\Http\Controllers\Admin\PopupLeadController;
 use App\Http\Controllers\Admin\BrandImportController;
+use App\Http\Controllers\Admin\FaqImportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -87,6 +88,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('pages', PageController::class)->except('show');
         Route::resource('banners', BannerController::class)->except('show');
         Route::resource('faqs', FaqController::class)->except('show');
+        Route::get('faqs/import', [FaqImportController::class, 'create'])->name('faqs.import.create');
+        Route::get('faqs/import/sample', [FaqImportController::class, 'sample'])->name('faqs.import.sample');
+        Route::post('faqs/import/preview', [FaqImportController::class, 'preview'])->name('faqs.import.preview');
+        Route::post('faqs/import/run', [FaqImportController::class, 'run'])->name('faqs.import.run');
+        Route::get('faqs/export', [FaqImportController::class, 'export'])->name('faqs.export');
 
         Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
