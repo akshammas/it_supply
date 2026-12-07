@@ -7,18 +7,32 @@ use App\Http\Requests\Admin\StoreCategoryRequest;
 use App\Http\Requests\Admin\UpdateCategoryRequest;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CategoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $search = trim((string) $request->input('search'));
+        // Sort by: '' = the saved display order, name_asc = A to Z, name_desc = Z to A
+        $sort = in_array($request->input('sort'), ['name_asc', 'name_desc'], true) ? $request->input('sort') : '';
+
         $categories = Category::with('parent')
             ->withCount('products')
-            ->orderBy('sort_order')
-            ->paginate(20);
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.addcslashes($search, '\\%_').'%';
+                $query->where(fn ($q) => $q->where('name', 'like', $like)
+                    ->orWhere('slug', 'like', $like)
+                    ->orWhereHas('parent', fn ($p) => $p->where('name', 'like', $like)));
+            })
+            ->when($sort === 'name_asc', fn ($q) => $q->orderBy('name'))
+            ->when($sort === 'name_desc', fn ($q) => $q->orderByDesc('name'))
+            ->when($sort === '', fn ($q) => $q->orderBy('sort_order')->orderBy('name'))
+            ->paginate(20)
+            ->withQueryString();
 
         return view('admin.categories.index', compact('categories'));
     }

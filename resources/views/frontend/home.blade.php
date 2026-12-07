@@ -287,6 +287,32 @@
     {{-- FEATURED PRODUCTS: up to 24, 8 per slide --}}
     @include('frontend.partials.product-slider', ['id' => 'featuredProducts', 'eyebrow' => 'Top Picks', 'title' => 'Featured Products', 'products' => $featuredProducts, 'interval' => 6500])
 
+    {{-- ============ NEW: everything below is added after the product listing ============ --}}
+
+    {{-- NUMBERS --}}
+    <section class="hm-stats">
+        <div class="container">
+            <dl class="hm-stats-grid">
+                @foreach($facts as $f)
+                    <div data-reveal style="--d: {{ $loop->index * .1 }}s">
+                        <dt>{{ $f['label'] }}</dt>
+                        <dd>
+                            @if($f['to'] !== null)
+                                {{ $f['pre'] }}<span class="hm-count" data-to="{{ $f['to'] }}">{{ number_format($f['to']) }}</span>{{ $f['suf'] }}
+                            @else
+                                {{ $f['raw'] }}
+                            @endif
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    </section>
+
+
+    {{-- LATEST PRODUCTS: newest 20, 8 per slide --}}
+    @include('frontend.partials.product-slider', ['id' => 'latestProducts', 'eyebrow' => 'New Arrivals', 'title' => 'Latest Products', 'products' => $latestProducts, 'interval' => 6500])
+
     {{-- TOP BRANDS: grid, max 5 per row --}}
     @if($featuredBrands->isNotEmpty())
     <section class="py-5" style="background:var(--brand-red-light);">
@@ -314,31 +340,7 @@
 
     
 
-    {{-- ============ NEW: everything below is added after the product listing ============ --}}
-
-    {{-- NUMBERS --}}
-    <section class="hm-stats">
-        <div class="container">
-            <dl class="hm-stats-grid">
-                @foreach($facts as $f)
-                    <div data-reveal style="--d: {{ $loop->index * .1 }}s">
-                        <dt>{{ $f['label'] }}</dt>
-                        <dd>
-                            @if($f['to'] !== null)
-                                {{ $f['pre'] }}<span class="hm-count" data-to="{{ $f['to'] }}">{{ number_format($f['to']) }}</span>{{ $f['suf'] }}
-                            @else
-                                {{ $f['raw'] }}
-                            @endif
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
-        </div>
-    </section>
-
-
-    {{-- LATEST PRODUCTS: newest 20, 8 per slide --}}
-    @include('frontend.partials.product-slider', ['id' => 'latestProducts', 'eyebrow' => 'New Arrivals', 'title' => 'Latest Products', 'products' => $latestProducts, 'interval' => 6500])
+    
 
     {{-- FEATURE ROW 1: quote list --}}
     <section class="hm-sec">

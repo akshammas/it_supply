@@ -14,6 +14,21 @@
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
+    <form method="GET" class="card shadow-sm mb-3">
+        <div class="card-body row g-2">
+            <div class="col-md-5"><input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search brand name or slug..."></div>
+            <div class="col-md-3">
+                <select name="sort" class="form-select" onchange="this.form.submit()" aria-label="Sort by">
+                    <option value="" @selected(request('sort', '') === '')>Sort: default order</option>
+                    <option value="name_asc" @selected(request('sort') === 'name_asc')>Sort: Name A to Z</option>
+                    <option value="name_desc" @selected(request('sort') === 'name_desc')>Sort: Name Z to A</option>
+                </select>
+            </div>
+            <div class="col-md-2"><button class="btn btn-outline-primary w-100">Search</button></div>
+            <div class="col-md-2">@if(request()->filled('search') || request()->filled('sort'))<a href="{{ route('admin.brands.index') }}" class="btn btn-outline-secondary w-100">Clear</a>@endif</div>
+        </div>
+    </form>
+
     <div class="card shadow-sm">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
@@ -35,6 +50,9 @@
                         </td>
                     </tr>
                 @endforeach
+                @if($brands->isEmpty())
+                    <tr><td colspan="5" class="text-center text-muted py-4">No brands found @if(request()->filled('search')) for "{{ request('search') }}" @endif</td></tr>
+                @endif
             </tbody>
         </table>
     </div>
