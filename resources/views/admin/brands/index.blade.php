@@ -20,6 +20,8 @@
             <div class="col-md-3">
                 <select name="sort" class="form-select" onchange="this.form.submit()" aria-label="Sort by">
                     <option value="" @selected(request('sort', '') === '')>Sort: default order</option>
+                    <option value="newest" @selected(request('sort') === 'newest')>Sort: Newest first</option>
+                    <option value="oldest" @selected(request('sort') === 'oldest')>Sort: Oldest first</option>
                     <option value="name_asc" @selected(request('sort') === 'name_asc')>Sort: Name A to Z</option>
                     <option value="name_desc" @selected(request('sort') === 'name_desc')>Sort: Name Z to A</option>
                 </select>

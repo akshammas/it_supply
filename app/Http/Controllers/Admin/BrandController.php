@@ -17,17 +17,19 @@ class BrandController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->input('search'));
-        // Sort by: '' = the saved display order, name_asc = A to Z, name_desc = Z to A
-        $sort = in_array($request->input('sort'), ['name_asc', 'name_desc'], true) ? $request->input('sort') : '';
+        // Sort by: '' = the saved display order (ties: oldest added first, as before), newest / oldest = date added, name_asc = A to Z, name_desc = Z to A
+        $sort = in_array($request->input('sort'), ['newest', 'oldest', 'name_asc', 'name_desc'], true) ? $request->input('sort') : '';
 
         $brands = Brand::withCount('products')
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%'.addcslashes($search, '\\%_').'%';
                 $query->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('slug', 'like', $like));
             })
+            ->when($sort === 'newest', fn ($q) => $q->orderByDesc('id'))
+            ->when($sort === 'oldest', fn ($q) => $q->orderBy('id'))
             ->when($sort === 'name_asc', fn ($q) => $q->orderBy('name'))
             ->when($sort === 'name_desc', fn ($q) => $q->orderByDesc('name'))
-            ->when($sort === '', fn ($q) => $q->orderBy('sort_order')->orderBy('name'))
+            ->when($sort === '', fn ($q) => $q->orderBy('sort_order')->orderBy('id'))
             ->paginate(20)
             ->withQueryString();
 
