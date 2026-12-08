@@ -3,6 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @production
+    <!-- Google Tag Manager -->
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-N72K9SRK');</script>
+    <!-- End Google Tag Manager -->
+    @endproduction
     @php
         $seoLogo  = \App\Models\Setting::get('logo');
         // Share image: upload public_html/images/og-default.jpg (1200x630) or the logo is used
@@ -26,6 +35,11 @@
     <meta property="og:image" content="@yield('og_image', $seoImage)">
     @endif
     <meta name="twitter:card" content="{{ ($seoImage || $__env->hasSection('og_image')) ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="@yield('title', \App\Models\Setting::get('seo_title') ?: config('app.name'))">
+    <meta name="twitter:description" content="@yield('meta_description', \App\Models\Setting::get('seo_description') ?: '')">
+    @if($seoImage || $__env->hasSection('og_image'))
+    <meta name="twitter:image" content="@yield('og_image', $seoImage)">
+    @endif
 
    
     @vite(['resources/css/app.css', 'resources/css/frontend.css', 'resources/js/app.js'])

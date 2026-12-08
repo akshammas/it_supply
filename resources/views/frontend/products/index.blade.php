@@ -9,7 +9,7 @@
 
 @section('content')
 <div class="container py-4">
-    <h3 class="mb-4">{{ $heading ?? 'All Products' }}</h3>
+    <h1 class="h3 mb-4">{{ $heading ?? 'All Products' }}</h1>
 
     <div class="row">
         <div class="col-lg-3 mb-4">

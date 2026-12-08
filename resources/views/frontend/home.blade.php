@@ -324,7 +324,7 @@
                     <div class="col">
                         <a href="{{ route('brands.show', $brand) }}" class="brand-tile bg-white w-100" style="height:90px;">
                             @if($brand->logo)
-                                <img src="{{ Storage::url($brand->logo) }}" alt="{{ $brand->name }}">
+                                <img src="{{ Storage::url($brand->logo) }}" alt="{{ $brand->name }}" loading="lazy" decoding="async">
                             @else
                                 <span class="fw-semibold small text-center">{{ $brand->name }}</span>
                             @endif

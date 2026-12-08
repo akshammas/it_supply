@@ -66,6 +66,16 @@ Route::get('/robots.txt', function () {
         'Disallow: /request-quote',
         'Disallow: /search',
         'Disallow: /thank-you',
+        // Filter / sort / search URLs are duplicates of pages that already exist
+        // (/categories/..., /brands/...), so keep crawlers on the real pages.
+        // ?page=2 etc. stays crawlable so every product is discovered.
+        'Disallow: /*?*q=',
+        'Disallow: /*?*category=',
+        'Disallow: /*?*brand=',
+        'Disallow: /*?*price_type=',
+        'Disallow: /*?*stock_status=',
+        'Disallow: /*?*sort=',
+        '',
         'Sitemap: '.route('sitemap'),
     ];
 

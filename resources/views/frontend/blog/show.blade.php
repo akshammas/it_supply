@@ -1,6 +1,10 @@
 @extends('frontend.layouts.app')
-@section('title', $post->meta_title ?? $post->title.' | '.config('app.name'))
-@section('meta_description', $post->meta_description ?? Str::limit(strip_tags($post->excerpt), 150))
+@section('title', $post->meta_title ?: $post->title.' | '.(\App\Models\Setting::get('company_name') ?: config('app.name')))
+@section('meta_description', $post->meta_description ?: Str::limit(strip_tags($post->excerpt), 150))
+@section('og_type', 'article')
+@if($post->featured_image)
+    @section('og_image', url(Storage::url($post->featured_image)))
+@endif
 
 @section('content')
 @php
@@ -9,7 +13,23 @@
     $isHtml     = $content !== strip_tags($content);
     $shareUrl   = rawurlencode(url()->current());
     $shareTitle = rawurlencode($post->title);
+
+    // Article structured data (helps Google show the post as an article)
+    $bpCompany = \App\Models\Setting::get('company_name') ?: config('app.name');
+    $bpGraph = array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'BlogPosting',
+        'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => url()->current()],
+        'headline' => \Illuminate\Support\Str::limit($post->title, 110, ''),
+        'description' => $post->meta_description ?: \Illuminate\Support\Str::limit(strip_tags((string) $post->excerpt), 150),
+        'image' => $post->featured_image ? [url(Storage::url($post->featured_image))] : null,
+        'datePublished' => optional($post->published_at ?? $post->created_at)->toAtomString(),
+        'dateModified' => optional($post->updated_at)->toAtomString(),
+        'author' => ['@type' => 'Person', 'name' => optional($post->author)->name ?: $bpCompany],
+        'publisher' => ['@type' => 'Organization', 'name' => $bpCompany, 'url' => url('/')],
+    ]);
 @endphp
+<script type="application/ld+json">{!! json_encode($bpGraph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 
 <div class="read-progress" id="readProgress"></div>
 

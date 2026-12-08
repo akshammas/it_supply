@@ -16,8 +16,9 @@
             <li class="breadcrumb-item active">{{ $category->name }}</li>
         </ol>
     </nav>
+    @include('frontend.partials.breadcrumb-schema', ['crumbs' => [['Home', route('home')], ['Categories', route('products.index')], [$category->name, route('categories.show', $category)]]])
 
-    <h2>{{ $category->name }}</h2>
+    <h1 class="h2">{{ $category->name }}</h1>
         {{-- CATEGORY TOP BANNER(S) --}}
     @if($topBanners->isNotEmpty())
         @php

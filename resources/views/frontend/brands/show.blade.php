@@ -16,12 +16,13 @@
             <li class="breadcrumb-item active">{{ $brand->name }}</li>
         </ol>
     </nav>
+    @include('frontend.partials.breadcrumb-schema', ['crumbs' => [['Home', route('home')], ['Brands', route('products.index')], [$brand->name, route('brands.show', $brand)]]])
     @include('frontend.partials.top-banners', ['banners' => $topBanners, 'carouselId' => 'brandTopCarousel'])
     <div class="d-flex align-items-center gap-3 mb-3">
         @if($brand->logo)
             <img src="{{ Storage::url($brand->logo) }}" style="max-height:60px;" alt="{{ $brand->name }}">
         @endif
-        <h2 class="mb-0">{{ $brand->name }}</h2>
+        <h1 class="h2 mb-0">{{ $brand->name }}</h1>
     </div>
     @if($brand->description)
         <p class="text-muted">{{ $brand->description }}</p>
