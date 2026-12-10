@@ -21,9 +21,9 @@
     $facts = [];
     foreach ([
         [\App\Models\Setting::get('about_years', '10+'),      'Years in the market'],
-        [\App\Models\Setting::get('about_brands', '50+'),     'Global brands'],
-        [\App\Models\Setting::get('about_products', '1000+'), 'Products available'],
-        [\App\Models\Setting::get('about_customers', '500+'), 'Business customers'],
+        [\App\Models\Setting::get('about_brands', '500+'),     'Global brands'],
+        [\App\Models\Setting::get('about_products', '10000+'), 'Products available'],
+        [\App\Models\Setting::get('about_customers', '5000+'), 'Business customers'],
     ] as [$raw, $label]) {
         $ok = preg_match('/^(\D*)([\d,]+)(.*)$/', (string) $raw, $m);
         $facts[] = ['pre' => $ok ? $m[1] : '', 'to' => $ok ? (int) str_replace(',', '', $m[2]) : null, 'suf' => $ok ? $m[3] : '', 'raw' => $raw, 'label' => $label];
@@ -319,6 +319,7 @@
         <div class="container">
             <div class="section-eyebrow">Partners</div>
             <h2 class="section-title mb-4">Top Brands</h2>
+            @php $brandTotal = $brandCount ?? \App\Models\Brand::where('status', true)->count(); @endphp
             <div class="row row-cols-2 row-cols-sm-3 row-cols-md-5 g-3">
                 @foreach($featuredBrands as $brand)
                     <div class="col">
@@ -332,6 +333,11 @@
                     </div>
                 @endforeach
             </div>
+            @if($brandTotal > $featuredBrands->count())
+                <div class="text-center mt-4">
+                    <a href="{{ route('brands.index') }}" class="btn btn-outline-brand">View all brands <i class="bi bi-arrow-right ms-1"></i></a>
+                </div>
+            @endif
         </div>
     </section>
     @endif

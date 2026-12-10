@@ -34,6 +34,7 @@ Route::get('/products/{product:slug}', [ProductController::class, 'show'])->name
 Route::get('/categories/{category:slug}', [CategoryController::class, 'show'])->name('categories.show');
 Route::get('/brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
 
+Route::get('/brands', [BrandController::class, 'index'])->name('brands.index');
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:60,1')->name('search');
 
 

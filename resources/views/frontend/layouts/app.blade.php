@@ -47,6 +47,12 @@
 
 </head>
 <body>
+ @production
+    <!-- Google Tag Manager (noscript) -->
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N72K9SRK"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <!-- End Google Tag Manager (noscript) -->
+@endproduction
 
 <header class="site-header bg-white sticky-top">
     <nav class="navbar navbar-expand-lg container py-3">
@@ -74,7 +80,7 @@
                  overlapping/squeezed-columns bug. -->
             <ul class="navbar-nav main-nav me-auto mb-2 mb-lg-0 ms-lg-4">
                 <li class="nav-item position-static" id="productsMegaWrap">
-                    <a class="nav-link d-flex align-items-center gap-1 {{ request()->routeIs('products.*', 'categories.*', 'brands.*') ? 'active' : '' }}"
+                    <a class="nav-link d-flex align-items-center gap-1 {{ request()->routeIs('products.*', 'categories.*') ? 'active' : '' }}"
                         href="{{ route('products.index') }}" id="productsMegaToggle">
                             Products <i class="bi bi-caret-down-fill small"></i>
                     </a>
@@ -113,6 +119,9 @@
                     <a class="nav-link {{ request()->routeIs('about') ? 'active' : '' }}" href="{{ route('about') }}">About Us</a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('brands.*') ? 'active' : '' }}" href="{{ route('brands.index') }}">Brands</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('blog.*') ? 'active' : '' }}" href="{{ route('blog.index') }}">Blog</a>
                 </li>
                 <li class="nav-item">
@@ -142,6 +151,27 @@
 </main>
 
 @include('frontend.partials.footer')
+
+@production
+{{-- Tawk.to live chat: loads after the page has finished, and sits above the WhatsApp button --}}
+<script type="text/javascript">
+var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+Tawk_API.customStyle = {
+    visibility: {
+        desktop: { position: 'br', xOffset: 20, yOffset: 95 },
+        mobile:  { position: 'br', xOffset: 12, yOffset: 90 }
+    }
+};
+window.addEventListener('load', function () {
+    var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
+    s1.async = true;
+    s1.src = 'https://embed.tawk.to/6b18f13ef0ea2143cbfb61ce/1k9cmsp7q';
+    s1.charset = 'UTF-8';
+    s1.setAttribute('crossorigin', '*');
+    s0.parentNode.insertBefore(s1, s0);
+});
+</script>
+@endproduction
 
 @include('frontend.partials.whatsapp-chat')
 

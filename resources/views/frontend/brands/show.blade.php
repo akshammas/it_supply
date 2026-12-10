@@ -12,11 +12,11 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{{ route('home') }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('products.index') }}">Brands</a></li>
+            <li class="breadcrumb-item"><a href="{{ route('brands.index') }}">Brands</a></li>
             <li class="breadcrumb-item active">{{ $brand->name }}</li>
         </ol>
     </nav>
-    @include('frontend.partials.breadcrumb-schema', ['crumbs' => [['Home', route('home')], ['Brands', route('products.index')], [$brand->name, route('brands.show', $brand)]]])
+    @include('frontend.partials.breadcrumb-schema', ['crumbs' => [['Home', route('home')], ['Brands', route('brands.index')], [$brand->name, route('brands.show', $brand)]]])
     @include('frontend.partials.top-banners', ['banners' => $topBanners, 'carouselId' => 'brandTopCarousel'])
     <div class="d-flex align-items-center gap-3 mb-3">
         @if($brand->logo)

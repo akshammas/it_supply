@@ -24,7 +24,7 @@
             'categories' => \App\Models\Category::whereNull('parent_id')->where('status', true)
                 ->orderBy('sort_order')->take(6)->get(['name', 'slug'])->map(fn ($c) => $c->only(['name', 'slug']))->all(),
             'brands' => \App\Models\Brand::where('status', true)
-                ->orderBy('sort_order')->take(6)->get(['name', 'slug'])->map(fn ($b) => $b->only(['name', 'slug']))->all(),
+                ->orderByRaw('sort_order = 0')->orderBy('sort_order')->orderBy('name')->take(6)->get(['name', 'slug'])->map(fn ($b) => $b->only(['name', 'slug']))->all(),
         ];
     });
 
@@ -116,7 +116,7 @@
                     @if($fPhone)<li><i class="bi bi-telephone"></i><a href="{{ $fTel }}">{{ $fPhone }}</a></li>@endif
                     @if($fWaLink)<li><i class="bi bi-whatsapp"></i><a href="{{ $fWaLink }}" target="_blank" rel="noopener">Chat on WhatsApp</a></li>@endif
                     {{-- Static opening hours: edit to suit --}}
-                    <li><i class="bi bi-clock"></i><span>Sat - Thu: 9:00 AM - 6:00 PM</span></li>
+                    <li><i class="bi bi-clock"></i><span>24/7</span></li>
                 </ul>
             </div>
         </div>
@@ -128,6 +128,7 @@
                     @foreach($fLinks['brands'] as $fb)
                         <li><a href="{{ route('brands.show', $fb['slug']) }}">{{ $fb['name'] }}</a></li>
                     @endforeach
+                    <li><a href="{{ route('brands.index') }}">All brands</a></li>
                 </ul>
             </div>
         @endif
