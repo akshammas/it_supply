@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h3 class="mb-0">FAQs</h3>
         <div class="d-flex gap-2">
-            <form method="GET" class="d-flex gap-2">
+            <form method="GET" action="{{ route('admin.faqs.index') }}" id="filter-form" class="d-flex gap-2">
                 <select name="category_id" class="form-select" onchange="this.form.submit()" style="min-width:220px">
                     <option value="">All categories</option>
                     @foreach($categories as $cat)
@@ -21,14 +21,33 @@
         </div>
     </div>
 
+    @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+
+    <form method="POST" action="{{ route('admin.faqs.bulk') }}" id="bulk-form">
+        @csrf
+        <div class="card shadow-sm mb-2">
+            <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+                <select name="action" class="form-select w-auto" required aria-label="Bulk action">
+                    <option value="">Bulk action…</option>
+                    <option value="activate">Activate</option>
+                    <option value="deactivate">Deactivate</option>
+                    <option value="delete">Delete</option>
+                </select>
+                <button class="btn btn-outline-dark" onclick="return confirm('Apply this action to selected FAQs?')">Apply</button>
+                <span class="text-muted small ms-auto">Select FAQs below, then choose an action.</span>
+            </div>
+        </div>
+    </form>
+
     <div class="card shadow-sm">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
-                <tr><th>Question</th><th>Shown on</th><th>Order</th><th>Status</th><th class="text-end">Actions</th></tr>
+                <tr><th style="width:30px"><input type="checkbox" aria-label="Select all FAQs" onclick="document.querySelectorAll('.row-check').forEach(c=>c.checked=this.checked)"></th><th>Question</th><th>Shown on</th><th>Order</th><th>Status</th><th class="text-end">Actions</th></tr>
             </thead>
             <tbody>
                 @forelse($faqs as $faq)
                     <tr>
+                        <td><input type="checkbox" name="ids[]" value="{{ $faq->id }}" class="row-check" form="bulk-form" aria-label="Select {{ $faq->question }}"></td>
                         <td style="max-width:380px">
                             <div class="fw-semibold">{{ $faq->question }}</div>
                             <div class="text-muted small">{{ \Illuminate\Support\Str::limit($faq->answer, 80) }}</div>
@@ -58,10 +77,22 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="text-center text-muted py-4">No FAQs yet.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">No FAQs yet.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
-    <div class="mt-3">{{ $faqs->links() }}</div>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+        <div class="d-flex align-items-center gap-2">
+            <label for="per_page" class="text-muted small mb-0">Show</label>
+            <select name="per_page" id="per_page" class="form-select form-select-sm w-auto" form="filter-form" onchange="this.form.submit()">
+                @foreach($perPageOptions as $option)
+                    <option value="{{ $option }}" @selected($perPage == $option)>{{ $option }}</option>
+                @endforeach
+            </select>
+            <span class="text-muted small">per page ({{ $faqs->total() }} FAQs)</span>
+        </div>
+        <div class="flex-grow-1">{{ $faqs->links() }}</div>
+    </div>
 @endsection

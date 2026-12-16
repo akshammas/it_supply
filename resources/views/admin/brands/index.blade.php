@@ -11,10 +11,9 @@
         </div>
     </div>
 
-    @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
-    <form method="GET" class="card shadow-sm mb-3">
+    <form method="GET" action="{{ route('admin.brands.index') }}" id="filter-form" class="card shadow-sm mb-3">
         <div class="card-body row g-2">
             <div class="col-md-5"><input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search brand name or slug..."></div>
             <div class="col-md-3">
@@ -31,14 +30,31 @@
         </div>
     </form>
 
+    <form method="POST" action="{{ route('admin.brands.bulk') }}" id="bulk-form">
+        @csrf
+        <div class="card shadow-sm mb-2">
+            <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+                <select name="action" class="form-select w-auto" required aria-label="Bulk action">
+                    <option value="">Bulk action…</option>
+                    <option value="activate">Activate</option>
+                    <option value="deactivate">Deactivate</option>
+                    <option value="delete">Delete</option>
+                </select>
+                <button class="btn btn-outline-dark" onclick="return confirm('Apply this action to selected brands?')">Apply</button>
+                <span class="text-muted small ms-auto">Select brands below, then choose an action.</span>
+            </div>
+        </div>
+    </form>
+
     <div class="card shadow-sm">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
-                <tr><th>Logo</th><th>Name</th><th>Products</th><th>Status</th><th class="text-end">Actions</th></tr>
+                <tr><th style="width:30px"><input type="checkbox" aria-label="Select all brands" onclick="document.querySelectorAll('.row-check').forEach(c=>c.checked=this.checked)"></th><th>Logo</th><th>Name</th><th>Products</th><th>Status</th><th class="text-end">Actions</th></tr>
             </thead>
             <tbody>
                 @foreach($brands as $brand)
                     <tr>
+                        <td><input type="checkbox" name="ids[]" value="{{ $brand->id }}" class="row-check" form="bulk-form" aria-label="Select {{ $brand->name }}"></td>
                         <td>@if($brand->logo)<img src="{{ Storage::url($brand->logo) }}" style="height:32px"> @else — @endif</td>
                         <td>{{ $brand->name }}</td>
                         <td>{{ $brand->products_count }}</td>
@@ -53,10 +69,22 @@
                     </tr>
                 @endforeach
                 @if($brands->isEmpty())
-                    <tr><td colspan="5" class="text-center text-muted py-4">No brands found @if(request()->filled('search')) for "{{ request('search') }}" @endif</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">No brands found @if(request()->filled('search')) for "{{ request('search') }}" @endif</td></tr>
                 @endif
             </tbody>
         </table>
     </div>
-    <div class="mt-3">{{ $brands->links() }}</div>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+        <div class="d-flex align-items-center gap-2">
+            <label for="per_page" class="text-muted small mb-0">Show</label>
+            <select name="per_page" id="per_page" class="form-select form-select-sm w-auto" form="filter-form" onchange="this.form.submit()">
+                @foreach($perPageOptions as $option)
+                    <option value="{{ $option }}" @selected($perPage == $option)>{{ $option }}</option>
+                @endforeach
+            </select>
+            <span class="text-muted small">per page ({{ $brands->total() }} brands)</span>
+        </div>
+        <div class="flex-grow-1">{{ $brands->links() }}</div>
+    </div>
 @endsection

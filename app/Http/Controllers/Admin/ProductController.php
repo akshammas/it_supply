@@ -19,6 +19,8 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
+    private const PER_PAGE_OPTIONS = [25, 50, 100];
+
     public function __construct(protected ProductService $products, protected ImageService $images)
     {
     }
@@ -31,10 +33,23 @@ class ProductController extends Controller
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status') === 'active'));
 
-        $products = $query->latest()->paginate(25)->withQueryString();
+        // Rows per page: 25, 50 or 100. The choice is remembered while the admin stays logged in.
+        if (in_array($request->integer('per_page'), self::PER_PAGE_OPTIONS, true)) {
+            $request->session()->put('admin_products_per_page', $request->integer('per_page'));
+        }
+        $perPage = $request->session()->get('admin_products_per_page', self::PER_PAGE_OPTIONS[0]);
+
+        $products = $query->latest()->paginate($perPage)->withQueryString();
+
+        // e.g. switching from 25 to 100 while on page 4 would otherwise show an empty page
+        if ($products->isEmpty() && $products->currentPage() > 1) {
+            $products = $query->paginate($perPage, ['*'], 'page', $products->lastPage())->withQueryString();
+        }
 
         return view('admin.products.index', [
             'products' => $products,
+            'perPage' => $perPage,
+            'perPageOptions' => self::PER_PAGE_OPTIONS,
             'brands' => Brand::orderBy('name')->get(),
             'categories' => Category::orderBy('name')->get(),
         ]);

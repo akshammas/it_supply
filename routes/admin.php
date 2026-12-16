@@ -54,6 +54,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('brands/import/preview', [BrandImportController::class, 'preview'])->name('brands.import.preview');
         Route::post('brands/import/run', [BrandImportController::class, 'run'])->name('brands.import.run');
         Route::get('brands/export', [BrandImportController::class, 'export'])->name('brands.export');
+        Route::post('brands/bulk', [BrandController::class, 'bulk'])->name('brands.bulk');
 
         Route::get('specifications', [SpecificationGroupController::class, 'index'])->name('specifications.index');
         Route::post('specification-groups', [SpecificationGroupController::class, 'store'])->name('specification-groups.store');
@@ -93,6 +94,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('faqs/import/preview', [FaqImportController::class, 'preview'])->name('faqs.import.preview');
         Route::post('faqs/import/run', [FaqImportController::class, 'run'])->name('faqs.import.run');
         Route::get('faqs/export', [FaqImportController::class, 'export'])->name('faqs.export');
+        Route::post('faqs/bulk', [FaqController::class, 'bulk'])->name('faqs.bulk');
 
         Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingController::class, 'update'])->name('settings.update');

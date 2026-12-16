@@ -12,19 +12,34 @@ use Illuminate\View\View;
 
 class FaqController extends Controller
 {
+    private const PER_PAGE_OPTIONS = [25, 50, 100];
+
     public function index(Request $request): View
     {
-        $faqs = Faq::with(['categories', 'brands'])
+        $query = Faq::with(['categories', 'brands'])
             ->when($request->filled('category_id'), fn ($q) => $q->whereHas(
                 'categories', fn ($c) => $c->where('categories.id', $request->integer('category_id'))
             ))
             ->orderBy('sort_order')
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
+            ->orderBy('id');
+
+        // Rows per page: 25, 50 or 100. The choice is remembered while the admin stays logged in.
+        if (in_array($request->integer('per_page'), self::PER_PAGE_OPTIONS, true)) {
+            $request->session()->put('admin_faqs_per_page', $request->integer('per_page'));
+        }
+        $perPage = $request->session()->get('admin_faqs_per_page', self::PER_PAGE_OPTIONS[0]);
+
+        $faqs = $query->paginate($perPage)->withQueryString();
+
+        // e.g. switching from 25 to 100 while on page 4 would otherwise show an empty page
+        if ($faqs->isEmpty() && $faqs->currentPage() > 1) {
+            $faqs = $query->paginate($perPage, ['*'], 'page', $faqs->lastPage())->withQueryString();
+        }
 
         return view('admin.faqs.index', [
             'faqs' => $faqs,
+            'perPage' => $perPage,
+            'perPageOptions' => self::PER_PAGE_OPTIONS,
             'categories' => $this->categoryOptions(),
         ]);
     }
@@ -82,6 +97,32 @@ class FaqController extends Controller
         $faq->delete();
 
         return redirect()->route('admin.faqs.index')->with('status', 'FAQ deleted.');
+    }
+
+    /**
+     * Bulk actions from the FAQ list checkboxes.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:activate,deactivate,delete'],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['exists:faqs,id'],
+        ], [
+            'ids.required' => 'Select at least one FAQ first.',
+        ]);
+
+        $faqs = Faq::whereIn('id', $data['ids'])->get();
+
+        match ($data['action']) {
+            'activate' => $faqs->each(fn (Faq $faq) => $faq->update(['status' => true])),
+            'deactivate' => $faqs->each(fn (Faq $faq) => $faq->update(['status' => false])),
+            'delete' => $faqs->each(fn (Faq $faq) => $faq->delete()),
+        };
+
+        $done = ['activate' => 'activated', 'deactivate' => 'deactivated', 'delete' => 'deleted'][$data['action']];
+
+        return back()->with('status', $faqs->count().' FAQ(s) '.$done.'.');
     }
 
     protected function validated(Request $request): array

@@ -13,7 +13,7 @@
     @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
-    <form method="GET" class="card shadow-sm mb-3">
+    <form method="GET" action="{{ route('admin.products.index') }}" id="filter-form" class="card shadow-sm mb-3">
         <div class="card-body row g-2">
             <div class="col-md-4"><input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search name, SKU, model..."></div>
             <div class="col-md-3">
@@ -48,6 +48,7 @@
                 <span class="text-muted small ms-auto">Select products below, then choose an action.</span>
             </div>
         </div>
+    </form>
 
         <div class="card shadow-sm">
             <table class="table table-hover mb-0 align-middle">
@@ -86,6 +87,17 @@
                 </tbody>
             </table>
         </div>
-    </form>
-    <div class="mt-3">{{ $products->links() }}</div>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-3">
+        <div class="d-flex align-items-center gap-2">
+            <label for="per_page" class="text-muted small mb-0">Show</label>
+            <select name="per_page" id="per_page" class="form-select form-select-sm w-auto" form="filter-form" onchange="this.form.submit()">
+                @foreach($perPageOptions as $option)
+                    <option value="{{ $option }}" @selected($perPage == $option)>{{ $option }}</option>
+                @endforeach
+            </select>
+            <span class="text-muted small">per page ({{ $products->total() }} products)</span>
+        </div>
+        <div class="flex-grow-1">{{ $products->links() }}</div>
+    </div>
 @endsection
