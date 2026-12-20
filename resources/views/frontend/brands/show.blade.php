@@ -36,7 +36,7 @@
         </div>
         <div class="mt-3">{{ $products->links() }}</div>
     @else
-        <p class="text-muted py-5 text-center">No products from this brand yet.</p>
+        <p class="text-muted py-5 text-center">Connect With Us for Product Pricing & Availability.</p>
     @endif
 
     @if($products->currentPage() === 1)

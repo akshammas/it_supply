@@ -87,10 +87,10 @@ class BannerController extends Controller
             'button_text'   => ['nullable', 'string', 'max:100'],
             'position'      => ['required', 'string', 'in:home_hero,home_promo,category_top,brand_top'],
             'sort_order'    => ['nullable', 'integer', 'min:0'],
-            'brand_ids'     => ['required_if:position,brand_top', 'nullable', 'array'],
-            'brand_ids.*'   => ['integer', 'exists:brands,id'],
-            'brand_ids'     => ['nullable', 'array'],
-            'brand_ids.*'   => ['integer', 'exists:brands,id'],
+            'category_ids'   => ['nullable', 'array'],
+            'category_ids.*' => ['integer', 'exists:categories,id'],
+            'brand_ids'      => ['required_if:position,brand_top', 'nullable', 'array'],
+            'brand_ids.*'    => ['integer', 'exists:brands,id'],
         ],[
             'brand_ids.required_if' => 'Tick at least one brand for a Brand Page Top banner.',
         ]);

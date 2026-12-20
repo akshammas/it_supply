@@ -79,7 +79,10 @@ class CategoryController extends Controller
             if ($category->image) {
                 Storage::disk('public')->delete($category->image);
             }
-            $data['image'] = $request->file('image')->store('categories', 'public');
+                        $data['image'] = $request->file('image')->store('categories', 'public');
+        } elseif ($request->boolean('remove_image') && $category->image) {
+            Storage::disk('public')->delete($category->image);
+            $data['image'] = null;
         }
 
         $category->update($data);

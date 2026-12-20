@@ -42,7 +42,7 @@ class HomeController extends Controller
                     ->where('status', true)
                     ->where('featured', true)
                     ->latest()
-                    ->take(24)
+                    ->take(30)
                     ->get(),
                 'heroBanners' => Banner::where('position', 'home_hero')
                     ->where('status', true)
@@ -55,7 +55,7 @@ class HomeController extends Controller
                 'latestProducts' => Product::with(['brand', 'primaryImage'])
                     ->where('status', true)
                     ->latest()
-                    ->take(24)
+                    ->take(30)
                     ->get(),
             ];
         });

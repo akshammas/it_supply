@@ -4,7 +4,15 @@
     Slides itself every few seconds; pauses on hover, focus and touch, and when off screen.
 --}}
 @if($products->isNotEmpty())
-@php $slides = $products->chunk(8); @endphp
+@php $slides = $products->chunk(10); @endphp
+@once
+<style>
+    /* 5 cards per row on desktop (products pages keep 4) */
+    @media (min-width: 992px) {
+        .lp .row > .col-lg-3 { flex: 0 0 auto; width: 20%; }
+    }
+</style>
+@endonce
 <section class="container py-5 lp" id="{{ $id }}">
     <div class="lp-head">
         <div>
