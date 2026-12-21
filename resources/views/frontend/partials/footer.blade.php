@@ -121,17 +121,29 @@
             </div>
         </div>
 
-        @if(count($fLinks['brands']))
-            <div class="sf-brands">
-                <span class="sf-brands-label">Brands we supply</span>
-                <ul>
-                    @foreach($fLinks['brands'] as $fb)
-                        <li><a href="{{ route('brands.show', $fb['slug']) }}">{{ $fb['name'] }}</a></li>
-                    @endforeach
-                    <li><a href="{{ route('brands.index') }}">All brands</a></li>
-                </ul>
+        @php
+            // Country => link. Put each country's page URL in place of '#' when it is ready.
+            $supplyLocations = [
+                'Angola' => '#', 'Botswana' => '#', 'Burkina Faso' => '#', 'Burundi' => '#',
+                'Cameroon' => '#', 'Chad' => '#', 'Congo' => '#', 'Egypt' => '#',
+                'Ethiopia' => '#', 'Gambia' => '#', 'Ghana' => '#', 'Guinea' => '#',
+                'Kenya' => '#', 'Malawi' => '#', 'Mali' => '#', 'Mauritania' => '#',
+                'Mozambique' => '#', 'Niger' => '#', 'Nigeria' => '#', 'Rwanda' => '#',
+                'Senegal' => '#', 'Somalia' => '#', 'Sudan' => '#', 'Tanzania' => '#',
+                'Togo' => '#', 'Uganda' => '#', 'Zambia' => '#',
+            ];
+        @endphp
+        <div class="sf-brands">
+            <div>
+                <span class="sf-brands-label">Our Global Supply Locations</span>
+                <p class="small mb-0 mt-1" style="opacity:.75">Explore the countries we serve with computer hardware and IT accessories wholesale supply solutions.</p>
             </div>
-        @endif
+            <ul>
+                @foreach($supplyLocations as $country => $url)
+                    <li><a href="{{ $url }}">{{ $country }}</a></li>
+                @endforeach
+            </ul>
+        </div>
     </div>
 
     {{-- Bottom bar --}}
